@@ -31,7 +31,7 @@ class WipeDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("彻底重置", "Full reset"))
+        self.setWindowTitle(tr("彻底重置", "Full reset", "完全リセット"))
         self.setMinimumWidth(420)
         self._boxes: dict[str, QCheckBox] = {}
 
@@ -39,7 +39,7 @@ class WipeDialog(QDialog):
         layout.setContentsMargins(18, 16, 18, 14)
         layout.setSpacing(10)
 
-        intro = QLabel(tr("选择要清空的内容（可多选）：", "Choose what to clear (multiple allowed):"))
+        intro = QLabel(tr("选择要清空的内容（可多选）：", "Choose what to clear (multiple allowed):", "消去する項目を選択（複数可）:"))
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
@@ -50,14 +50,14 @@ class WipeDialog(QDialog):
             self._boxes[key] = box
 
         note = QLabel(tr("操作日志不会被清空，重置本身也会记录一条日志。",
-                         "The operation log is never cleared; this reset itself is logged."))
+                         "The operation log is never cleared; this reset itself is logged.", "操作ログは消去されません。リセット自体もログに記録されます。"))
         note.setWordWrap(True)
         note.setStyleSheet(f"color: {theme.c('faint')}; font-size: 12px;")
         layout.addWidget(note)
 
         buttons = QDialogButtonBox()
-        self._ok = buttons.addButton(tr("重置", "Reset"), QDialogButtonBox.AcceptRole)
-        self._cancel = buttons.addButton(tr("取消", "Cancel"), QDialogButtonBox.RejectRole)
+        self._ok = buttons.addButton(tr("重置", "Reset", "リセット"), QDialogButtonBox.AcceptRole)
+        self._cancel = buttons.addButton(tr("取消", "Cancel", "キャンセル"), QDialogButtonBox.RejectRole)
         self._ok.setStyleSheet(
             f"background: {theme.c('danger')}; color: {theme.c('accent_text')};")
         buttons.accepted.connect(self.accept)
@@ -86,19 +86,19 @@ class WipeDialog(QDialog):
         if not chosen:
             QMessageBox.information(
                 self,
-                tr("提示", "Notice"),
-                tr("请至少选择一项。", "Select at least one item."),
+                tr("提示", "Notice", "お知らせ"),
+                tr("请至少选择一项。", "Select at least one item.", "至少 1 項目を選択してください。"),
             )
             return
 
         body = tr(
             "即将清空以下内容：\n\n  · {items}\n\n此操作不可撤销，确定继续吗？",
-            "The following will be cleared:\n\n  · {items}\n\nThis cannot be undone. Continue?",
+            "The following will be cleared:\n\n  · {items}\n\nThis cannot be undone. Continue?", "次の内容を消去します:\n\n  · {items}\n\nこの操作は取り消せません。続行しますか？",
             items="\n  · ".join(chosen),
         )
         reply = QMessageBox.warning(
             self,
-            tr("确认重置", "Confirm reset"),
+            tr("确认重置", "Confirm reset", "リセットの確認"),
             body,
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,

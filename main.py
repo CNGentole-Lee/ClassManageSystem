@@ -24,6 +24,7 @@ from namepicker import about_dialog
 from namepicker.about_dialog import VERSION
 from namepicker import crash_log
 from namepicker import i18n
+from namepicker import ja_mode
 from namepicker import macos_window
 from namepicker import restart as restart_service
 from namepicker import legacy_dialog
@@ -46,6 +47,18 @@ from namepicker.profiles import ProfileStore
 from namepicker import wipe_service
 from namepicker.i18n import tr
 
+#: 全局界面语言基准（设置里选的，不被预设语言改写）。
+#: 切到「跟随全局」的预设时恢复它，避免残留上一个预设的语言。
+GLOBAL_LANG = "zh"
+
+#: 热切换调度器是否就绪（窗口都建好、apply_language_live 已定义）。
+#: 启动早期 apply_active_profile 会被调用，那时不能触发热刷。
+_LIVE_READY = False
+
+
+def _live_ready() -> bool:
+    return _LIVE_READY
+
 
 def _get_bundled_path(relative_path: str) -> str:
     """Get the absolute path to a resource, works for both source and PyInstaller bundle."""
@@ -67,18 +80,18 @@ def _show_update(parent, remote, cfg, local_pair):
     from namepicker import updater
 
     box = QMessageBox(parent)
-    box.setWindowTitle(tr("发现新版本", "Update available"))
+    box.setWindowTitle(tr("发现新版本", "Update available", "新しいバージョンがあります"))
     box.setIcon(QMessageBox.Information)
     box.setText(tr("发现新版本 {v}（当前 {c}）",
-                   "New version {v} (current {c})",
+                   "New version {v} (current {c})", "新しいバージョン {v} があります（現在 {c}）",
                    v=remote["version"], c=local_pair[0]))
     if remote.get("notes"):
         box.setInformativeText(remote["notes"])
-    open_btn = box.addButton(tr("打开下载页", "Open download page"),
+    open_btn = box.addButton(tr("打开下载页", "Open download page", "ダウンロードページを開く"),
                              QMessageBox.AcceptRole)
-    proxy_btn = box.addButton(tr("用 gh-proxy 打开", "Open via gh-proxy"),
+    proxy_btn = box.addButton(tr("用 gh-proxy 打开", "Open via gh-proxy", "gh-proxy で開く"),
                               QMessageBox.ActionRole)
-    box.addButton(tr("稍后", "Later"), QMessageBox.RejectRole)
+    box.addButton(tr("稍后", "Later", "後で"), QMessageBox.RejectRole)
     box.exec()
 
     clicked = box.clickedButton()
@@ -150,6 +163,7 @@ def _start_update_check(window):
 
 
 def main():
+    global GLOBAL_LANG, _LIVE_READY
 # 必须在任何 Qt 对象之前存在，这样启动阶段的故障也能被捕获。
     crash_log.install(os.path.dirname(resolve_config_path()))
 
@@ -189,8 +203,8 @@ def main():
     _cfg_lang = read_saved_language()
     _qsettings_lang = str(_ui_settings.value("language", "") or "")
     _env_lang = os.environ.get("CLASSMANAGE_LANG", "").strip()
-    i18n.set_language(_env_lang or _cfg_lang or _qsettings_lang
-                      or i18n.system_language())
+    GLOBAL_LANG = i18n.set_language(_env_lang or _cfg_lang or _qsettings_lang
+                                    or i18n.system_language())
 
     # 深/浅色自适应：字体、调色板与样式表都由 theme 统一生成（见 namepicker/theme.py）。
     # 必须在创建任何窗口之前应用，否则先建出来的控件会拿到默认字体。
@@ -405,6 +419,21 @@ def main():
             engine.set_group_map(member_of)
         else:
             engine.set_group_map({})
+        # 预设语言驱动界面 + 三行名（都不写事件链，切预设即时生效）。
+        # 显式语言 > 全局基准：预设设了日本語就把界面切到 ja，设中/英就切回去；
+        # 「跟随全局」恢复成设置里选的语言（GLOBAL_LANG），避免残留上一个预设的。
+        try:
+            from namepicker import profile_lang
+            lang = profile_lang.get_lang(profile.get("id", 0)) if profile else ""
+            target = lang or GLOBAL_LANG
+            if target and target != i18n.language():
+                i18n.set_language(target)
+                # 预设语言也走热切换：改了语言立即刷界面，不用重启
+                if _live_ready():
+                    apply_language_live(target)
+        except Exception:
+            pass
+        ja_mode.sync_for_profile(profile)
         # 次数是「每个预设各一份」：换预设就是换一整套公平记录。
         restore_stats()
         refresh_profile_menu()
@@ -431,12 +460,12 @@ def main():
         points_win.reload_from_store(ok=report.ok())
         if report.ok():
             main_win.on_wipe_complete(
-                tr("已重置：{x}", "Reset: {x}",
-                   x=tr("、", ", ").join(report.labels))
+                tr("已重置：{x}", "Reset: {x}", "リセットしました: {x}",
+                   x=tr("、", ", ", "、").join(report.labels))
                 if report.labels else "")
         else:
             main_win.on_wipe_complete(
-                tr("重置未生效：{e}", "Reset did not apply: {e}",
+                tr("重置未生效：{e}", "Reset did not apply: {e}", "リセットが反映されませんでした: {e}",
                    e=report.error or "unknown"), ok=False)
 
         # 关键：写入失败/读回校验失败必须让用户看见，不能静默装作成功。
@@ -449,12 +478,14 @@ def main():
             from namepicker import dialogs as _dialogs
             QMessageBox.warning(
                 _dialogs.visible_parent(main_win),
-                tr("重置没有完全生效", "Reset did not fully apply"),
+                tr("重置没有完全生效", "Reset did not fully apply", "リセットが完全には反映されていません"),
                 tr("部分数据没能写入磁盘，或写入后校验不一致。\n\n"
                    "原因：{e}\n\n请确认程序所在目录可写、文件没有被其它程序占用后重试。",
                    "Some data could not be written to disk, or did not verify.\n\n"
                    "Reason: {e}\n\nMake sure the program directory is writable and "
                    "the files are not locked by another program, then try again.",
+                   "一部のデータをディスクに書き込めなかったか、書き込み後の検証が一致しませんでした。\n\n"
+                   "原因: {e}\n\nプログラムのフォルダが書き込み可能で、ファイルが他のプログラムにロックされていないことを確認してから再試行してください。",
                    e=report.error or "unknown"),
             )
 
@@ -481,7 +512,7 @@ def main():
     if ledger_state.get("recovered"):
         main_win.statusBar().showMessage(
             tr("⚠ 检测到数据被删除或替换，已从安全副本恢复（{e}）。",
-               "⚠ Data deletion or replacement detected; restored from a safe copy ({e}).",
+               "⚠ Data deletion or replacement detected; restored from a safe copy ({e}).", "⚠ データの削除または差し替えを検出し、安全なコピーから復元しました ({e})。",
                e=ledger_state["error"]),
             0,
         )
@@ -493,7 +524,7 @@ def main():
                "Data/ledger.esc。",
                "⚠ Data from an older version (3.x) was found and cannot be read. "
                "Re-enter the group names and scores under Profiles. The original "
-               "file is kept as Data/ledger.esc."),
+               "file is kept as Data/ledger.esc.", "⚠ 旧バージョン (3.x) のデータが見つかりましたが、このバージョンでは読み込めません。「プリセット」でグループ名とスコアを再入力してください。元ファイルは Data/ledger.esc として保持されています。"),
             0,
         )
         # 弹一次说明：中英双语、按钮 10 秒后才可点、之后不再弹（QSettings 记住）。
@@ -513,7 +544,7 @@ def main():
             tr("⚠ 这份数据属于另一个用户或另一台电脑，本机无法解密。"
                "如需继续使用，请在积分面板按 config.ini 重新录入。",
                "⚠ This data belongs to another user or machine and cannot be "
-               "decrypted here. Re-enter the scores from config.ini if needed."),
+               "decrypted here. Re-enter the scores from config.ini if needed.", "⚠ このデータは別のユーザーまたは別のコンピュータのもので、この機械では復号できません。必要な場合はポイント画面で config.ini に従って再入力してください。"),
             0,
         )
     elif ledger_state.get("internal"):
@@ -521,7 +552,7 @@ def main():
             tr("⚠ 安全模块异常：{e}。已暂停记录新变动，请检查安装是否完整。",
                "⚠ Security module error: {e}. New changes are not being recorded; "
                "check the installation.",
-               e=ledger_state["error"]),
+               e=ledger_state["error", "⚠ セキュリティモジュールに異常: {e}。新しい変更の記録を一時停止しました。インストールが完全か確認してください。"]),
             0,
         )
     elif not ledger_state["ok"]:
@@ -529,7 +560,7 @@ def main():
             tr("⚠ 数据校验失败：{e}。分数可能被替换过，已暂停采用链上数据。",
                "⚠ Integrity check failed: {e}. Scores may have been replaced; "
                "chain data is not being used.",
-               e=ledger_state["error"]),
+               e=ledger_state["error", "⚠ データ検証に失敗: {e}。スコアが差し替えられた可能性があるため、チェーンデータの使用を一時停止しました。"]),
             0,
         )
 
@@ -552,15 +583,15 @@ def main():
         detail = "；".join(_guard.describe(p) for p in security["problems"])
         _integrity.append_tamper_log(log_dir, security["level"], "SECURITY", detail)
         main_win.statusBar().showMessage(
-            tr("⚠ 数据完整性提示：{d}", "⚠ Integrity notice: {d}", d=detail), 0)
+            tr("⚠ 数据完整性提示：{d}", "⚠ Integrity notice: {d}", "⚠ データ整合性のお知らせ: {d}", d=detail), 0)
         if security["level"] == "critical" and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
             QMessageBox.warning(
                 main_win,
-                tr("数据可能被还原过", "Data may have been rolled back"),
+                tr("数据可能被还原过", "Data may have been rolled back", "データが復元された可能性があります"),
                 tr("检测到以下情况：\n\n{d}\n\n"
                    "程序会继续以只读方式使用当前数据，并已记录到 tamper.log。",
                    "Detected:\n\n{d}\n\n"
-                   "The app keeps running read-only and logged this to tamper.log.",
+                   "The app keeps running read-only and logged this to tamper.log.", "次の状況を検出しました:\n\n{d}\n\nプログラムは現在のデータを読み取り専用で使用し続け、tamper.log に記録します。",
                    d=detail),
             )
 
@@ -579,9 +610,9 @@ def main():
         if not started:
             QMessageBox.warning(
                 main_win,
-                tr("重启失败", "Restart failed"),
+                tr("重启失败", "Restart failed", "再起動に失敗"),
                 tr("无法自动重启，请手动关闭后重新打开。",
-                   "Could not restart automatically. Please close and reopen the app."),
+                   "Could not restart automatically. Please close and reopen the app.", "自動再起動できません。手動で閉じてから再度開いてください。"),
             )
             return
         if not handover:
@@ -606,6 +637,23 @@ def main():
             pass
 
     main_win.language_saved.connect(save_language)
+
+    def apply_language_live(code: str) -> None:
+        """语言热切换：惰性求值 + 脏标记。
+
+        · 可见窗口 → 立即 retranslate（一次重绘，无感）
+        · 隐藏窗口 → 只打 dirty 标记，showEvent 时补刷（不做无用功）
+        · 悬浮球菜单 / 预设窗口 / 抽签弹窗都是每次现建，下次打开天然是新语言
+        """
+        i18n.set_language(code)
+        main_win.retranslate()          # 主窗口立即刷（它可能是隐藏的，刷了也便宜）
+        points_win.mark_translate_dirty()
+        # 预设窗口如果正开着，也要刷（它的下拉文案是构造时求值的）
+        if profile_dialog.isVisible():
+            profile_dialog.retranslate()
+
+    main_win.retranslate_requested.connect(apply_language_live)
+    _LIVE_READY = True
     main_win.restart_requested.connect(restart_app)
 
 # --- 信号连接 ---
@@ -631,11 +679,12 @@ def main():
         if not points_win.apply_profile(profile):
             QMessageBox.information(
                 main_win,
-                tr("积分面板不可用", "Points panel unavailable"),
+                tr("积分面板不可用", "Points panel unavailable", "ポイント画面を利用できません"),
                 tr("当前预设「{n}」未启用小组制。\n\n"
                    "要计分请先在「预设」里把组数改成 1 以上。",
                    "The current profile \"{n}\" does not use groups.\n\n"
                    "Set the group count to 1 or more under Profiles to score.",
+                   "現在のプリセット「{n}」はグループ制が無効です。\n\n採点するには「プリセット」でグループ数を 1 以上に変更してください。",
                    n=(profile or {}).get("name", "")),
             )
             return
@@ -650,8 +699,22 @@ def main():
         except Exception as exc:                       # noqa: BLE001
             startup_log.record([f"profile switch failed: {exc}"])
             main_win.statusBar().showMessage(
-                tr("切换预设失败：{e}", "Could not switch profile: {e}", e=exc), 0)
+                tr("切换预设失败：{e}", "Could not switch profile: {e}", "プリセットの切り替えに失敗: {e}", e=exc), 0)
             return
+        # 预设绑定了名单就自动换（日语课用另一份名单，不用手动重新导入）。
+        # 必须在 apply_active_profile 之前加载：后者要按名单长度对齐组映射。
+        try:
+            from namepicker import name_sources as NS
+            bound = NS.profile_source(int(pid)) if pid else ""
+            if bound:
+                src = NS.get_source(bound)
+                if src and NS.load_source(engine, src):
+                    NS.set_active_source(bound)
+                    main_win.refresh_saved_sources(bound)
+                    main_win._file_path_edit.setText(
+                        src.get("value", "") if src.get("kind") == "file" else "")
+        except Exception as exc:                       # noqa: BLE001
+            startup_log.record([f"profile name source failed: {exc}"])
         apply_active_profile()
         profile = profile_store.active()
         name = (profile or {}).get("name", "") if pid else ""
@@ -661,8 +724,8 @@ def main():
             points_win.hide()
 
         main_win.statusBar().showMessage(
-            tr("已切换预设：{n}", "Profile: {n}", n=name) if pid
-            else tr("本次不分组", "No groups this lesson"), 4000)
+            tr("已切换预设：{n}", "Profile: {n}", "プリセットを切り替えました: {n}", n=name) if pid
+            else tr("本次不分组", "No groups this lesson", "今回はグループ分けなし"), 4000)
         # 切换预设会换掉整套分数与组名，必须留痕
         try:
             if profile:
@@ -676,6 +739,17 @@ def main():
 
     ball.profile_selected.connect(switch_profile)
 
+    def on_ja_mode_toggled(value: bool) -> None:
+        """日语三行名开关：只写 QSettings（不进事件链），下次抽人立即生效。
+
+        注意清掉预设联动覆盖层——老师刚点了「关」，日语课预设不该马上又自动
+        打开它（set_enabled 内部已清，这里不重复处理）。
+        """
+        ja_mode.set_enabled(bool(value))
+        startup_log.record([f"ja_mode toggled -> {bool(value)}"])
+
+    ball.ja_mode_toggled.connect(on_ja_mode_toggled)
+
     def open_profile_manager() -> None:
         profile_dialog.show_and_activate()
 
@@ -687,6 +761,22 @@ def main():
     ball.profiles_requested.connect(open_profile_manager)
     # 启动时就把菜单填好：否则老师第一次右键悬浮球只会看到空的「预设」，
     # 自然也就找不到「管理预设…」。
+    # 启动后按激活预设的绑定名单纠正一次（MainWindow 初始加载的是 last_file，
+    # 若激活预设绑了别的名单，这里覆盖）。加载会触发 names_loaded → 重算次数。
+    try:
+        from namepicker import name_sources as NS
+        active_pid = profile_store.active_id()
+        bound = NS.profile_source(active_pid) if active_pid else ""
+        if bound:
+            src = NS.get_source(bound)
+            if src and NS.load_source(engine, src):
+                NS.set_active_source(bound)
+                main_win.refresh_saved_sources(bound)
+                main_win._file_path_edit.setText(
+                    src.get("value", "") if src.get("kind") == "file" else "")
+    except Exception as exc:                           # noqa: BLE001
+        startup_log.record([f"startup name source failed: {exc}"])
+
     refresh_profile_menu()
 
     # 右键菜单里的兜底动作（macOS 没有 Dock 图标、菜单栏可能自动隐藏）

@@ -187,7 +187,7 @@ class GroupCard(QFrame):
         self._ops.hide()
         layout.addWidget(self._ops)
 
-        self._hint_label = QLabel(tr("点击展开操作", "Click to expand"))
+        self._hint_label = QLabel(tr("点击展开操作", "Click to expand", "クリックして操作を展開"))
         self._hint_label.setObjectName("hint")
         self._hint_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._hint_label)
@@ -259,11 +259,11 @@ class GroupCard(QFrame):
 
     def _show_context_menu(self, pos) -> None:
         menu = QMenu(self)
-        rename_action = QAction(tr("重命名此组...", "Rename group..."), self)
+        rename_action = QAction(tr("重命名此组...", "Rename group...", "このグループの名前を変更..."), self)
         rename_action.triggered.connect(lambda: self.rename_requested.emit(self._index))
         menu.addAction(rename_action)
 
-        zero_action = QAction(tr("清零此组积分", "Clear this group"), self)
+        zero_action = QAction(tr("清零此组积分", "Clear this group", "このグループのスコアをゼロにする"), self)
         zero_action.triggered.connect(lambda: self.reset_requested.emit(self._index))
         menu.addAction(zero_action)
 
@@ -322,7 +322,7 @@ class PointsWindow(QWidget):
     # --- 构建界面 ---
 
     def _init_ui(self) -> None:
-        self.setWindowTitle(tr("积分管理 — 小组加减分", "Points — group scores"))
+        self.setWindowTitle(tr("积分管理 — 小组加减分", "Points — group scores", "ポイント管理 — グループの加点・減点"))
         self.setMinimumSize(760, 560)
 
         layout = QVBoxLayout(self)
@@ -331,15 +331,15 @@ class PointsWindow(QWidget):
 
         # 顶栏
         header = QHBoxLayout()
-        title = QLabel(tr("小组积分", "Group points"))
-        title.setFont(theme.font(15, bold=True))
-        header.addWidget(title)
+        self._title_label = QLabel(tr("小组积分", "Group points", "グループポイント"))
+        self._title_label.setFont(theme.font(15, bold=True))
+        header.addWidget(self._title_label)
         header.addStretch()
-        hint = QLabel(tr(
+        self._hint_top = QLabel(tr(
             "单击小组展开操作 · 双击组名可重命名 · 快捷键 1/2/3/4 = -1/+1/+2/+3",
-            "Click a group to expand · double-click the name to rename · keys 1/2/3/4 = -1/+1/+2/+3"))
-        hint.setStyleSheet(f"color: {theme.c('muted')}; font-size: 12px;")
-        header.addWidget(hint)
+            "Click a group to expand · double-click the name to rename · keys 1/2/3/4 = -1/+1/+2/+3", "グループをクリックで操作を展開 · 名前をダブルクリックで変更 · ショートカット 1/2/3/4 = -1/+1/+2/+3"))
+        self._hint_top.setStyleSheet(f"color: {theme.c('muted')}; font-size: 12px;")
+        header.addWidget(self._hint_top)
         layout.addLayout(header)
 
         # 卡片网格放在滚动区域内。小组数量可配置到 MAX_GROUP_COUNT，
@@ -362,12 +362,12 @@ class PointsWindow(QWidget):
 
         # 底栏
         footer = QHBoxLayout()
-        self._undo_btn = QPushButton(tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)"))
+        self._undo_btn = QPushButton(tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)", "元に戻す (Ctrl+Z)"))
         self._undo_btn.setEnabled(False)
         self._undo_btn.clicked.connect(self.undo)
         footer.addWidget(self._undo_btn)
 
-        reset_btn = QPushButton(tr("全部清零", "Clear all"))
+        reset_btn = QPushButton(tr("全部清零", "Clear all", "すべてゼロにする"))
         reset_btn.clicked.connect(self._on_reset_all)
         footer.addWidget(reset_btn)
 
@@ -377,9 +377,9 @@ class PointsWindow(QWidget):
 
         # 操作日志的唯一入口：紧挨着「小组数量...」。除此之外程序里没有任何
         # 地方能读到日志（磁盘上只有密文，也没有明文副本）。
-        self._log_btn = QPushButton(tr("操作日志", "Log"))
+        self._log_btn = QPushButton(tr("操作日志", "Log", "操作ログ"))
         self._log_btn.setToolTip(tr("查看小组积分变动记录（加密存储，只读，可自动回档）",
-                                    "View score changes (encrypted, read-only, auto-restored)"))
+                                    "View score changes (encrypted, read-only, auto-restored)", "グループスコアの変動履歴を表示（暗号化保存・読み取り専用・自動復元可）"))
         self._log_btn.clicked.connect(self.show_log_viewer)
         footer.addWidget(self._log_btn)
 
@@ -391,16 +391,45 @@ class PointsWindow(QWidget):
 
         self._config_label = QLabel("")
         self._config_label.setStyleSheet(f"color: {theme.c('faint')}; font-size: 11px;")
-        self._config_label.setToolTip(tr("积分数据保存在此文件中", "Scores are stored in this file"))
+        self._config_label.setToolTip(tr("积分数据保存在此文件中", "Scores are stored in this file", "スコアデータはこのファイルに保存されます"))
         footer.addWidget(self._config_label)
 
         layout.addLayout(footer)
 
+    # --- 语言热切换（惰性求值 + 脏标记）-----------------------------
+    def mark_translate_dirty(self) -> None:
+        """语言变了：可见就立即刷，隐藏只打标记（showEvent 时补刷）。"""
+        self._translate_dirty = True
+        if self.isVisible():
+            self.retranslate()
+
+    def retranslate(self) -> None:
+        """重新求值静态文案。动态数据（组名/分数/状态）由数据刷新路径负责。"""
+        self._translate_dirty = False
+        self.setWindowTitle(tr("积分管理 — 小组加减分", "Points — group scores", "ポイント管理 — グループの加点・減点"))
+        self._title_label.setText(tr("小组积分", "Group points", "グループポイント"))
+        self._hint_top.setText(tr(
+            "单击小组展开操作 · 双击组名可重命名 · 快捷键 1/2/3/4 = -1/+1/+2/+3",
+            "Click a group to expand · double-click the name to rename · keys 1/2/3/4 = -1/+1/+2/+3",
+            "グループをクリックで操作を展開 · 名前をダブルクリックで変更 · ショートカット 1/2/3/4 = -1/+1/+2/+3"))
+        self._undo_btn.setText(tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)", "元に戻す (Ctrl+Z)"))
+        self._log_btn.setText(tr("操作日志", "Log", "操作ログ"))
+        self._log_btn.setToolTip(tr(
+            "查看小组积分变动记录（加密存储，只读，可自动回档）",
+            "View score changes (encrypted, read-only, auto-restored)",
+            "グループスコアの変動履歴を表示（暗号化保存・読み取り専用・自動復元可）"))
+        self._config_label.setToolTip(tr(
+            "积分数据保存在此文件中", "Scores are stored in this file", "スコアデータはこのファイルに保存されます"))
+        self._config_label.setText(tr("配置: {p}", "Config: {p}", "設定: {p}", p=self._store.path))
+        # 卡片里有静态标签（清零 / 重命名按钮等），重建它们
+        self._build_cards()
+        self._select_card(self._selected_index if hasattr(self, "_selected_index") else 1)
+
     def _load_from_store(self) -> None:
         """按当前配置值创建卡片。"""
         self._build_cards()
-        self._config_label.setText(tr("配置: {p}", "Config: {p}", p=self._store.path))
-        self._set_status(tr("已就绪", "Ready"), ok=True)
+        self._config_label.setText(tr("配置: {p}", "Config: {p}", "設定: {p}", p=self._store.path))
+        self._set_status(tr("已就绪", "Ready", "準備完了"), ok=True)
         self._select_card(1)
 
     def _build_cards(self) -> None:
@@ -444,6 +473,9 @@ class PointsWindow(QWidget):
         """显示时套用 macOS 浮层属性：课堂中打开面板加分时，PPT 可能还在全屏。"""
         super().showEvent(event)
         macos_window.make_overlay(self)
+        # 隐藏时切过语言 → 现在补刷（惰性求值）
+        if getattr(self, "_translate_dirty", False):
+            self.retranslate()
 
     def reload_from_store(self, ok: bool = True) -> None:
         """从 store 重新读取组名、分数和小组数量。
@@ -451,8 +483,8 @@ class PointsWindow(QWidget):
         用重建而非原地修补：彻底重置会把小组数量打回出厂默认值，卡片数可能变化。
         """
         self._rebuild_cards()
-        self._set_status(tr("已重置", "Reset") if ok
-                         else tr("重置未生效", "Reset did not apply"), ok=ok)
+        self._set_status(tr("已重置", "Reset", "リセットしました") if ok
+                         else tr("重置未生效", "Reset did not apply", "リセットが反映されませんでした"), ok=ok)
 
     def apply_delta(self, index: int, delta: int) -> None:
         """给小组 index（1 起）加分 delta 并落盘。"""
@@ -524,7 +556,7 @@ class PointsWindow(QWidget):
             return
         current = self._store.get_group_name(index)
         name, ok = QInputDialog.getText(
-            self, tr("重命名小组", "Rename group"), tr("新的小组名称:", "New group name:"),
+            self, tr("重命名小组", "Rename group", "グループ名を変更"), tr("新的小组名称:", "New group name:", "新しいグループ名:"),
             text=current
         )
         if not ok:
@@ -542,8 +574,8 @@ class PointsWindow(QWidget):
             return
         name = self._store.get_group_name(index)
         reply = QMessageBox.question(
-            self, tr("确认", "Confirm"),
-            tr("确定要把「{n}」的积分清零吗？", "Clear the score of \"{n}\"?", n=name),
+            self, tr("确认", "Confirm", "適用"),
+            tr("确定要把「{n}」的积分清零吗？", "Clear the score of \"{n}\"?", "「{n}」のスコアをゼロにしますか？", n=name),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if reply != QMessageBox.Yes:
@@ -555,9 +587,9 @@ class PointsWindow(QWidget):
 
     def _on_reset_all(self) -> None:
         reply = QMessageBox.question(
-            self, tr("确认", "Confirm"),
+            self, tr("确认", "Confirm", "適用"),
             tr("确定要把所有小组的积分清零吗？此操作不可撤销。",
-               "Clear all group scores? This cannot be undone."),
+               "Clear all group scores? This cannot be undone.", "すべてのグループのスコアをゼロにしますか？この操作は取り消せません。"),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if reply != QMessageBox.Yes:
@@ -589,17 +621,17 @@ class PointsWindow(QWidget):
             self._save_timer.stop()
         self._rebuild_cards()                 # 读当前预设的组数/组名/分数
         self._set_profile_label(profile)
-        self._set_status(tr("已就绪", "Ready"), ok=True)
+        self._set_status(tr("已就绪", "Ready", "準備完了"), ok=True)
         return True
 
     def _set_profile_label(self, profile: dict | None) -> None:
         name = (profile or {}).get("name", "")
         self._config_label.setText(
-            tr("预设: {n}", "Profile: {n}", n=name) if name else "")
+            tr("预设: {n}", "Profile: {n}", "プリセット: {n}", n=name) if name else "")
 
     def _schedule_save(self) -> None:
         """把快速连点合并成一次写入。"""
-        self._set_status(tr("保存中...", "Saving..."), ok=True)
+        self._set_status(tr("保存中...", "Saving...", "保存中..."), ok=True)
         if self._save_timer is None:
             # 只建一次、永久复用 —— 不要每次点击都重建 QTimer。
             self._save_timer = QTimer(self)
@@ -616,9 +648,9 @@ class PointsWindow(QWidget):
         ok = self._store.save()
         if update_status and not self._closing:
             if ok:
-                self._set_status(tr("已保存", "Saved"), ok=True)
+                self._set_status(tr("已保存", "Saved", "保存しました"), ok=True)
             else:
-                self._set_status(tr("保存失败: {e}", "Save failed: {e}", e=self._store.last_error()), ok=False)
+                self._set_status(tr("保存失败: {e}", "Save failed: {e}", "保存失敗: {e}", e=self._store.last_error()), ok=False)
         return ok
 
     def _set_status(self, text: str, ok: bool = True) -> None:
@@ -669,7 +701,7 @@ class _LogViewerDialog(QDialog):
         super().__init__(parent)
         self._profile_name = profile_name
         self._entries: list[tuple] = []
-        self.setWindowTitle(tr("操作日志 — 只读", "Operation log — read-only"))
+        self.setWindowTitle(tr("操作日志 — 只读", "Operation log — read-only", "操作ログ — 読み取り専用"))
         self.setMinimumSize(660, 460)
 
         layout = QVBoxLayout(self)
@@ -680,21 +712,21 @@ class _LogViewerDialog(QDialog):
         entries = list(reversed(view.entries))   # 最新的排在最前面
 
         if view.entries:
-            title_text = tr("共 {n} 条记录", "{n} entries", n=len(view.entries))
+            title_text = tr("共 {n} 条记录", "{n} entries", "計 {n} 件", n=len(view.entries))
             if view.seq > len(view.entries):
                 title_text += tr(
                     "（历史累计 {s} 条，只保留最近 {n} 条）",
-                    " ({s} total, showing the latest {n})",
+                    " ({s} total, showing the latest {n})", "（累計 {s} 件、最新 {n} 件のみ表示）",
                     s=view.seq, n=len(view.entries))
         else:
-            title_text = tr("暂无记录", "No entries yet")
+            title_text = tr("暂无记录", "No entries yet", "記録がありません")
         title = QLabel(title_text)
         title.setFont(theme.font(12, bold=True))
         layout.addWidget(title)
 
         # V4：默认只看当前预设。一门课一个预设，混在一起看等于没有重点；
         # 要对账（"这节课的都在这儿吗"）时再勾上"显示全部"。
-        self._show_all_box = QCheckBox(tr("显示全部预设", "Show all profiles"))
+        self._show_all_box = QCheckBox(tr("显示全部预设", "Show all profiles", "すべてのプリセットを表示"))
         self._show_all_box.setChecked(not profile_name)
         self._show_all_box.setEnabled(bool(profile_name))
         self._show_all_box.toggled.connect(self._render)
@@ -702,23 +734,23 @@ class _LogViewerDialog(QDialog):
 
         # 数据来源与自动回档提示
         source_names = {
-            "main": tr("加密主文件", "encrypted main file"),
-            "bak": tr("同目录加密备份", "encrypted .bak"),
-            "hidden": tr("系统级隐蔽备份", "system-level hidden backup"),
-            "empty": tr("无", "none"),
+            "main": tr("加密主文件", "encrypted main file", "暗号化メインファイル"),
+            "bak": tr("同目录加密备份", "encrypted .bak", "同一フォルダ内の暗号化バックアップ"),
+            "hidden": tr("系统级隐蔽备份", "system-level hidden backup", "システムレベルの隠しバックアップ"),
+            "empty": tr("无", "none", "なし"),
         }
         info = QLabel(
-            tr("加密保存于 {p}", "Encrypted at {p}",
+            tr("加密保存于 {p}", "Encrypted at {p}", "{p} に暗号化保存",
                p=log_store.log_path_for(config_path))
             + tr("（另有同目录 .bak 与系统级隐蔽备份，可自动回档）",
-                " (plus a .bak and a system-level hidden backup for auto-restore)")
-            + "\n" + tr("本次读取自：{s}", "Read from: {s}",
+                " (plus a .bak and a system-level hidden backup for auto-restore)", "（同じフォルダの .bak とシステムレベルの隠しバックアップもあり、自動復元可能）")
+            + "\n" + tr("本次读取自：{s}", "Read from: {s}", "今回の読み出し元: {s}",
                           s=source_names.get(view.source, view.source))
         )
         if view.source in ("bak", "hidden"):
             info.setText(info.text() + "\n" + tr(
                 "⚠ 主日志被篡改、丢失或回滚过，已自动从更新的一份副本恢复。",
-                "⚠ The main log was tampered with, lost or rolled back; restored from a newer copy."))
+                "⚠ The main log was tampered with, lost or rolled back; restored from a newer copy.", "⚠ メインログが改ざん・消失・ロールバックされたため、新しいコピーから自動復元しました。"))
         info.setStyleSheet(f"color: {theme.c('muted')}; font-size: 12px;")
         info.setWordWrap(True)
         layout.addWidget(info)
@@ -739,14 +771,14 @@ class _LogViewerDialog(QDialog):
 
         tip = QLabel(tr(
             "日志只增不减：修改或删除都会被下一份副本修回来，「彻底重置」也不会清空它。",
-            "The log is append-only: edits or deletions are repaired from a copy, and even a full reset keeps it."))
+            "The log is append-only: edits or deletions are repaired from a copy, and even a full reset keeps it.", "ログは追加のみ: 変更や削除は次のコピーで修復され、「完全リセット」でも消去されません。"))
         tip.setStyleSheet(f"color: {theme.c('faint')}; font-size: 11px;")
         tip.setWordWrap(True)
         layout.addWidget(tip)
 
         buttons = QHBoxLayout()
         buttons.addStretch()
-        close_btn = QPushButton(tr("关闭", "Close"))
+        close_btn = QPushButton(tr("关闭", "Close", "閉じる"))
         close_btn.setDefault(True)
         close_btn.clicked.connect(self.accept)
         buttons.addWidget(close_btn)
@@ -767,13 +799,13 @@ class _LogViewerDialog(QDialog):
                 self._text.setPlainText(tr(
                     "当前预设「{n}」还没有任何记录。\n勾选上方「显示全部预设」可以看到其他课。",
                     "No entries for the current profile \"{n}\" yet.\n"
-                    "Tick \"Show all profiles\" above to see the others.",
+                    "Tick \"Show all profiles\" above to see the others.", "現在のプリセット「{n}」にはまだ記録がありません。\n上の「すべてのプリセットを表示」をチェックすると他の授業が見られます。",
                     n=self._profile_name))
             else:
                 self._text.setPlainText(tr(
                     "还没有任何积分变动记录。\n每次加分 / 减分 / 撤销 / 清零 / 改组数都会自动记一条。",
                     "No score changes yet.\n"
-                    "Every add / subtract / undo / clear / group-count change is logged."))
+                    "Every add / subtract / undo / clear / group-count change is logged.", "スコア変動の記録がまだありません。\n加点 / 減点 / 元に戻す / ゼロ化 / グループ数変更のたびに自動記録されます。"))
             return
         lines = []
         for stamp, zh, en in shown:

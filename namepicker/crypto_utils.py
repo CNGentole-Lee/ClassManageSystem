@@ -110,6 +110,6 @@ def encrypt(plaintext: bytes) -> bytes:
 def decrypt(blob: bytes) -> bytes:
     """解密。文件被改过/被截断/为空时抛异常（ValueError 或 InvalidTag）。"""
     if not blob or len(blob) < MIN_BLOB_SIZE:
-        raise ValueError(tr("文件为空或损坏", "file is empty or corrupt"))
+        raise ValueError(tr("文件为空或损坏", "file is empty or corrupt", "ファイルが空または破損しています"))
     nonce, ciphertext = blob[:NONCE_SIZE], blob[NONCE_SIZE:]
     return _cipher().decrypt(nonce, ciphertext, None)

@@ -479,7 +479,7 @@ class AboutDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("关于", "About"))
+        self.setWindowTitle(tr("关于", "About", "バージョン情報"))
         self.setMinimumSize(640, 520)
         # 关于窗口不参与 macOS 的「对话框抬升到 26」：它要低于抽选弹窗(25)，
         # 这样用户一边看许可证、一边双击悬浮球抽人时，抽选结果仍在最上面。
@@ -492,7 +492,7 @@ class AboutDialog(QDialog):
         title = QLabel(tr(APP_NAME, "Class Management Terminal"))
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(title)
-        layout.addWidget(QLabel(f"{tr('版本', 'Version')} {VERSION}"))
+        layout.addWidget(QLabel(f"{tr('版本', 'Version', "バージョン")} {VERSION}"))
         layout.addWidget(QLabel(COPYRIGHT))
 
         # 「不担保」声明：必须显眼，不能藏起来（Apache-2.0 第 7、8 条）
@@ -533,7 +533,7 @@ class AboutDialog(QDialog):
             f"QTabBar::tab {{ padding: 5px 12px; color: {theme.c('muted')}; }}"
             f"QTabBar::tab:selected {{ color: {theme.c('text')}; font-weight: bold; }}"
         )
-        self._tabs.addTab(self._browser, tr("许可证", "License"))
+        self._tabs.addTab(self._browser, tr("许可证", "License", "ライセンス"))
 
         self._native_view = self._make_text_view(native_license_text())
         self._tabs.addTab(self._native_view, tr("原生模块", "Native module"))
@@ -543,11 +543,11 @@ class AboutDialog(QDialog):
             "THIRD-PARTY-NOTICES.md was not found; embedded summary:\n\n"
             + dependencies_text())
         self._notices_view = self._make_text_view(notices)
-        self._tabs.addTab(self._notices_view, tr("第三方组件", "Third-party"))
+        self._tabs.addTab(self._notices_view, tr("第三方组件", "Third-party", "サードパーティ"))
 
         self._deps_view = self._make_text_view("", already_html=True)
         self._deps_view.setHtml(dependencies_html())
-        self._tabs.addTab(self._deps_view, tr("依赖", "Dependencies"))
+        self._tabs.addTab(self._deps_view, tr("依赖", "Dependencies", "依存関係"))
 
         self._browser.setOpenExternalLinks(True)
         self._browser.setHtml(markdown_to_html(license_text()))
@@ -556,13 +556,13 @@ class AboutDialog(QDialog):
         buttons = QHBoxLayout()
         path = license_path()
         if path:
-            where = QLabel(tr("许可证文件：{p}", "License file: {p}", p=path))
+            where = QLabel(tr("许可证文件：{p}", "License file: {p}", "ライセンスファイル: {p}", p=path))
             where.setStyleSheet(f"color: {theme.c('faint')}; font-size: 11px;")
             where.setWordWrap(True)
             buttons.addWidget(where, 1)
         buttons.addStretch()
 
-        close_btn = QPushButton(tr("关闭", "Close"))
+        close_btn = QPushButton(tr("关闭", "Close", "閉じる"))
         close_btn.setDefault(True)
         close_btn.clicked.connect(self.accept)
         buttons.addWidget(close_btn)

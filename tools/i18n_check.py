@@ -114,9 +114,18 @@ def main() -> int:
         QMessageBox.information = original_information
     check("combo writes the chosen language",
           settings.value("language") == "en", str(settings.value("language")))
-    check("combo offers zh and en",
+    check("combo offers zh, en and ja",
           [win._lang_combo.itemData(i) for i in range(win._lang_combo.count())]
-          == ["zh", "en"])
+          == ["zh", "en", "ja"])
+    check("ja picks the Japanese text",
+          (i18n.set_language("ja") or True) and
+          i18n.tr("恭喜", "Congratulations", "おめでとうございます")
+          == "おめでとうございます")
+    check("ja falls back to English when no Japanese given",
+          i18n.tr("恭喜", "Congratulations") == "Congratulations")
+    check("both() stays bilingual under ja",
+          i18n.both("第{n}组", "Group {n}", n=2) == i18n.Bi("第2组", "Group 2"))
+    i18n.set_language("zh")
     win.close()
     settings.setValue("language", "zh")
 
@@ -147,20 +156,27 @@ def main() -> int:
     check("switching back restores Chinese defaults",
           reopen_store(localized.path).get_group_name(1) == "第一组")
 
-    print("\n--- 6. Language change asks to restart ---")
+    print("\n--- 6. Language change applies live (no restart) ---")
+    live_requests = []
+    win.retranslate_requested.connect(live_requests.append)
     restarts = []
     win.restart_requested.connect(lambda: restarts.append(True))
     i18n.set_language("zh")
     win._lang_combo.blockSignals(True)
     win._lang_combo.setCurrentIndex(win._lang_combo.findData("zh"))
     win._lang_combo.blockSignals(False)
-    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+    # 热切换：不再弹「重启」询问，选语言即发 retranslate_requested
     win._lang_combo.setCurrentIndex(win._lang_combo.findData("en"))
-    check("choosing Yes emits restart_requested", len(restarts) == 1, f"{len(restarts)}")
-    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
+    check("language change requests live retranslate",
+          live_requests == ["en"], f"{live_requests}")
     win._lang_combo.setCurrentIndex(win._lang_combo.findData("zh"))
-    check("choosing No does not restart", len(restarts) == 1, f"{len(restarts)}")
-    QMessageBox.question = original_question
+    check("language change never asks for restart", len(restarts) == 0,
+          f"restarts={restarts}")
+    check("MainWindow retranslates to the chosen language",
+          (i18n.set_language("ja") or True) and
+          (win.retranslate() or True) and win._browse_btn.text() == "参照...",
+          f"browse={win._browse_btn.text()!r}")
+    i18n.set_language("zh"); win.retranslate()
 
     saved = []
     win.language_saved.connect(saved.append)
