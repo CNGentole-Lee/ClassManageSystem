@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""一键跑全套测试 —— 双击即可（macOS / Windows / Linux）。
+"""一键跑全套测试 —— 双击即可（macOS / Windows）。
 
 它自己解决三件事：
   1. 找到能用的 Python（优先项目里的 .conda，其次当前解释器）；

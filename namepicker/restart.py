@@ -1,4 +1,9 @@
-"""restart —— 切换语言后「立即重启」的实现。
+"""restart —— 需要整体重启时的实现（锁交接 / 强杀旧实例）。
+
+历史：早期用于"切换界面语言后立即重启"。语言切换在 v4.1 起改为
+热切换（retranslate + 脏标记，见 main_window.retranslate / main.py
+apply_language_live），不再走这里；本模块仍保留，供其他需要整体重启的
+场景通过 `restart_requested` 信号调用。
 
 三个要点：
   1. **必须先释放单实例锁再拉起新进程**，否则新进程会以为「已有实例在运行」；

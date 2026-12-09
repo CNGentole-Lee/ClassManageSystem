@@ -1,10 +1,21 @@
-# Third-Party Notices / 第三方软件声明
+<a id="top"></a>
+
+# Third-Party Notices / 第三方软件声明 / サードパーティ通知
+
+> **文档导航 / ドキュメント一覧**
+> [中文 / English 主文档](README.md) · [日本語版（AI 生成・未审核，以英文为准）](README-ja.md)
+>
+> 日本語ドキュメントは著者が日本語を理解しないため AI 生成・未レビューです。
+> 正式版は英語版です。/ Japanese doc is AI-generated and unreviewed; English is authoritative.
 
 本程序（班级多用教学辅助终端 / Class Management Terminal）以 Apache License 2.0
 发布。运行时依赖下列第三方组件，它们各自保留原有许可证与版权。
 
 This project is licensed under the Apache License 2.0. It depends on the
 following third-party components, each retaining its own license and copyright.
+
+本プログラムは Apache License 2.0 で公開されています。以下のサードパーティ
+コンポーネントはそれぞれ元のライセンスと著作権を保持します。
 
 ---
 
@@ -90,6 +101,51 @@ following third-party components, each retaining its own license and copyright.
 
 ---
 
+## 随包数据 / Bundled data（非代码，但随程序分发）
+
+### Noto Sans CJK JP 字体
+
+- 版本 / Version: Sans2.004
+- 许可证 / License: **SIL Open Font License 1.1**
+- 版权 / Copyright: Google Inc. and the Noto Project authors
+- 主页 / Homepage: https://github.com/notofonts/noto-cjk
+- 文件 / Files: `resources/fonts/NotoSansCJKjp-Regular.otf`
+- 说明：日语三行名卡片的假名/汉字字形；许可证全文随附在
+  `resources/fonts/OFL-LICENSE.txt`。字体仅随程序分发，不单独售卖；
+  修改版不得使用保留字体名（见 OFL 条款）。
+  Bundled for the Japanese name cards. Full OFL text is in
+  `resources/fonts/OFL-LICENSE.txt`.
+
+### Unicode Unihan 音读数据
+
+- 版本 / Version: Unihan 12.1.0
+- 许可证 / License: **Unicode License v3**
+- 版权 / Copyright: 1991-2019 Unicode, Inc.
+- 主页 / Homepage: https://www.unicode.org/
+- 文件 / Files: `resources/data/ja_on.json`、`variant.json`
+- 说明：汉字音读与字形归一表的来源，由 `tools/pull_ja_data.py` 生成；
+  许可证全文在 `resources/data/UNICODE-LICENSE.txt`。
+  Source of the kanji on-readings and variant tables; full text in
+  `resources/data/UNICODE-LICENSE.txt`.
+
+### 自建读音数据 / Self-compiled reading tables
+
+以下三份表只含**读音与词源对应关系**（语言事实，不受著作权保护），
+未复制任何第三方数据表；来源与依据逐条记录在 `resources/data/SOURCE.json`：
+
+- `surname_readings.json` —— 100 常见姓氏的日语定型读音（汉音优先），
+  参考公开姓氏读音对照表整理；
+- `name_reading_fixes.json` —— 少数人名用字读音，经 KANJIDIC2（EDRDG，
+  CC BY-SA 4.0）交叉验证，只取读音结论本身，原表未随包分发；
+- `reading_bridge.json` —— 多音字"中文读音→日语音读"的词源桥表，
+  由 Unihan 音读与中古切韵反切交叉核对得出。
+
+These tables contain only linguistic facts (readings / etymology), not
+copyrightable data; provenance is recorded per-entry in
+`resources/data/SOURCE.json`.
+
+---
+
 ## 构建期工具 / Build-time tools（不随程序分发 / not distributed）
 
 ### PyInstaller
@@ -121,8 +177,23 @@ This project is not affiliated with, or endorsed by, those companies.
 - BSD-3-Clause: https://opensource.org/license/bsd-3-clause
 - ISC: https://opensource.org/license/isc-license-txt
 - PSF-2.0: https://docs.python.org/3/license.html
+- SIL Open Font License 1.1: https://openfontlicense.org/open-font-license-official-text/
+- Unicode License v3: https://www.unicode.org/license.txt
 
-随程序分发的 `LICENSE` 是 Apache License 2.0 全文；
+随程序分发的许可证全文文件：
+  `LICENSE`（Apache-2.0）、`vendor/pypinyin/LICENSE.txt`（MIT）、
+  `resources/fonts/OFL-LICENSE.txt`（SIL OFL 1.1）、
+  `resources/data/UNICODE-LICENSE.txt`（Unicode License v3）。
 其余许可证文本可从上述链接获取。
-The bundled `LICENSE` file is the full text of the Apache License 2.0;
-the other license texts are available at the links above.
+Full license texts bundled with the app: `LICENSE` (Apache-2.0),
+`vendor/pypinyin/LICENSE.txt` (MIT), `resources/fonts/OFL-LICENSE.txt`
+(SIL OFL 1.1), `resources/data/UNICODE-LICENSE.txt` (Unicode License v3).
+The remaining license texts are available at the links above.
+
+---
+
+<p align="right">
+  <a href="README.md">中文 / English 主文档</a> ·
+  <a href="README-ja.md">日本語版（AI 生成・未审核，以英文为准）</a> ·
+  <a href="#top">回到顶部 ↑</a>
+</p>
