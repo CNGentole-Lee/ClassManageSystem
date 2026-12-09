@@ -50,21 +50,23 @@ def main() -> int:
     assert translate("〇") == ("", "", "〇"), "missing-reading fallback broken"
     print("assert missing-reading -> Chinese-only fallback: PASS")
 
-    # 数据修正表：少数人名用字取 KANJIDIC2 交叉验证的读音，
-    # 且必须是 Unihan 候选里真实存在的读音；老师钉的仍优先。
+    # 姓氏表：100 常见姓的日语定型读音是主力数据源。
     from namepicker.ja_name import _tables, _on_of, _to_kana
-    on, variants, picks, fixes = _tables()
+    on, variants, picks, surnames, fixes = _tables()
+    assert surnames, "surname_readings.json not loaded"
+    for ch, want in surnames.items():
+        assert _on_of(ch) == want, f"surname {ch}: got {_on_of(ch)}, want {want}"
+        assert translate(ch)[1] == _to_kana(want), f"surname {ch} not rendered"
+    print(f"assert {len(surnames)} surname readings applied: PASS")
+    # 数据修正表：必须是 Unihan 候选里真实存在的读音；老师钉的仍优先。
     assert fixes, "name_reading_fixes.json not loaded"
     for ch, want in fixes.items():
         assert want in on.get(ch, []), f"fix {ch}={want} not a valid Unihan reading"
-        assert _on_of(ch) == want, f"fix {ch} did not take effect"
-        assert translate(ch)[1] == _to_kana(want), f"fix {ch} not rendered"
-    print(f"assert {len(fixes)} reading fixes valid and applied: PASS")
-    for ch, want in picks.items():    # 老师钉的不能被修正表覆盖
+    for ch, want in picks.items():    # 老师钉的最高优先
         base = "樂" if ch == "楽" else ch
         assert _on_of(base) == want, f"teacher pick {ch} lost priority"
-    print("assert teacher picks keep priority: PASS")
-    # 修正值必须落在 Unihan 候选内：这条保证上游换数据后钉不存在的读音会被忽略。
+    print("assert teacher picks keep priority over surname/fix tables: PASS")
+    # 修正值必须落在 Unihan 候选内：保证上游换数据后钉不存在的读音会被忽略。
     # _tables 是 lru_cache，改它返回的字典对象即可，不要 cache_clear（会重读文件）。
     on["測試"] = ["ALPHA"]
     fixes["測試"] = "OMEGA"

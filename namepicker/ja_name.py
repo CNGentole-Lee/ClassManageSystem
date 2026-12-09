@@ -12,10 +12,16 @@
        段内首字母大写，段间空格；SHUN+NEN 拼出 Shunnen
     5. 中文行：原名
 
-数据源：resources/data/ja_on.json（Unicode Unihan kJapaneseOn，Unicode License v3），
-由 tools/pull_ja_data.py 生成。teacher_picks.json 是老师钉的少数多音字；
-name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的少数人名用字修正
-（只提取读音结论这一个事实，不含 KANJIDIC2 数据，许可证见 SOURCE.json）。
+数据源（优先级从高到低）：
+  * teacher_picks.json —— 老师亲自确认的多音字；
+  * surname_readings.json —— 100 常见姓氏的日语定型读音（汉音优先），
+    这是主力数据源，覆盖各班级的常见姓；
+  * name_reading_fixes.json —— 从 KANJIDIC2 交叉验证的少数人名用字修正；
+  * ja_on.json —— Unicode Unihan kJapaneseOn（Unicode License v3），
+    一万多字的兜底，由 tools/pull_ja_data.py 生成。
+
+后三者的读音结论都只是语言事实（读音对应关系不受著作权保护），未复制
+任何第三方数据表，来源与许可见 resources/data/SOURCE.json。
 教室里零联网、零输入法、零老师工作量：老师只输中文名单，三行是渲染时派生。
 没查到音读的名字回退中文单行。
 
@@ -123,27 +129,35 @@ def _data_dir() -> Path | None:
 
 
 @lru_cache(maxsize=1)
-def _tables() -> tuple[dict, dict, dict, dict]:
+def _tables() -> tuple[dict, dict, dict, dict, dict]:
     d = _data_dir()
     if d is None:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     def load(name: str) -> dict:
         try:
             return json.loads((d / name).read_text(encoding="utf-8"))
         except Exception:
             return {}
     return (load("ja_on.json"), load("variant.json"),
-            load("teacher_picks.json"), load("name_reading_fixes.json"))
+            load("teacher_picks.json"), load("surname_readings.json"),
+            load("name_reading_fixes.json"))
 
 
 def _on_of(ch: str) -> str:
-    """逐字取一个音读：先归一字形，再按 老师确认 > 数据修正 > 首个候选。
+    """逐字取一个音读：归一字形后按 老师确认 > 姓氏表 > 数据修正 > 首候选。
 
-    修正表（name_reading_fixes.json）只放从 KANJIDIC2 交叉验证出的少数
-    人名用字（劉→RYUU、石→SEKI、莫→BAKU）。修正值必须在 Unihan 候选里
-    确实存在才生效——防止上游数据更新后钉一个不存在的读音。
+    优先级：
+      1. teacher_picks —— 老师亲自确认的，最高；
+      2. surname_readings —— 100 常见姓氏的日语定型读音（汉音优先），
+         这是权威源，自身即读音依据，不受 Unihan 候选限制（如賈=KA、
+         叶=YOU 在 Unihan 里没有对应候选）；
+      3. name_reading_fixes —— 从 KANJIDIC2 交叉验证的少数人名用字；
+      4. Unihan 首个候选 —— 兜底，覆盖一万多字。
+
+    picks/fixes 是"从候选里挑一个"，所以必须 in vals 才生效（防上游换数据
+    后钉无效读音）；姓氏表是独立权威源，直接用。
     """
-    on, variants, picks, fixes = _tables()
+    on, variants, picks, surnames, fixes = _tables()
     if not on:
         return ""
     chain = [ch] + list(variants.get(ch, []))
@@ -151,10 +165,18 @@ def _on_of(ch: str) -> str:
         vals = on.get(c)
         if not vals:
             continue
-        for table in (picks, fixes):
-            override = table.get(c) or table.get(ch)
-            if override and override in vals:
-                return override
+        # 老师确认：必须从候选里挑
+        pick = picks.get(c) or picks.get(ch)
+        if pick and pick in vals:
+            return pick
+        # 姓氏定型读音：独立权威源，不校验候选
+        surname = surnames.get(c) or surnames.get(ch)
+        if surname:
+            return surname
+        # 数据修正：必须从候选里挑
+        fix = fixes.get(c) or fixes.get(ch)
+        if fix and fix in vals:
+            return fix
         return str(vals[0])
     return ""
 
