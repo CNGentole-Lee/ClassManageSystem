@@ -14,7 +14,8 @@
 数据遵循 Unicode License v3，见生成的 UNICODE-LICENSE.txt。
 teacher_picks.json 是老师已确认的少数多音字读法，脚本不覆盖已存在的文件。
 name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的 3 条读音结论（只取事实，
-不含其数据），脚本同样不覆盖。
+不含其数据），surname_readings.json 是 100 常见姓氏的日语定型读音。
+这些人工整理的文件脚本都不覆盖。
 """
 
 from __future__ import annotations
@@ -45,6 +46,14 @@ READING_FIXES_SOURCE = {
     "source": "KANJIDIC2 (EDRDG)",
     "source_license": "CC BY-SA 4.0",
     "source_url": "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz",
+}
+SURNAME_READINGS_SOURCE = {
+    "file": "surname_readings.json",
+    "note": ("100 个常见中文姓氏的日语定型读音（汉音优先），罗马字拼写归一到 Unihan 体系。"
+             "读音为语言事实，不受著作权保护；来源为公开姓氏读音对照表。"),
+    "entries": 100,
+    "source": "常见中国姓氏日语读音对照（公开资料整理）",
+    "source_url": "https://m.renrendoc.com/d-16149357.html",
 }
 
 
@@ -115,12 +124,17 @@ def main() -> int:
         )
         print("name_reading_fixes.json: created")
 
+    # surname_readings.json 是人工整理的 100 姓表，脚本只确保在，不覆盖
+    if not (OUT / "surname_readings.json").exists():
+        print("WARN: surname_readings.json missing; surname readings unavailable")
+
     source_doc = json.loads((OUT / "SOURCE.json").read_text(encoding="utf-8")) \
         if (OUT / "SOURCE.json").exists() else {}
     source_doc.update({
         "unicode_version": "12.1.0",
         "license": "Unicode License v3",
         "reading_fixes": READING_FIXES_SOURCE,
+        "surname_readings": SURNAME_READINGS_SOURCE,
         "sources": sources,
     })
     (OUT / "SOURCE.json").write_text(

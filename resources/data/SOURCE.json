@@ -8,6 +8,13 @@
     "source_license": "CC BY-SA 4.0",
     "source_url": "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz"
   },
+  "surname_readings": {
+    "file": "surname_readings.json",
+    "note": "100 个常见中文姓氏的日语定型读音（汉音优先），罗马字拼写归一到 Unihan 体系。读音为语言事实，不受著作权保护；来源为公开姓氏读音对照表，原始参考 https://m.renrendoc.com/d-16149357.html 。",
+    "entries": 100,
+    "source": "常见中国姓氏日语读音对照（公开资料整理）",
+    "source_url": "https://m.renrendoc.com/d-16149357.html"
+  },
   "sources": {
     "kJapaneseOn": {
       "url": "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/kJapaneseOn.json",
