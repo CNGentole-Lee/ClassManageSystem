@@ -238,15 +238,15 @@ class MainWindow(QMainWindow):
         self._ball_toggle_btn.toggled.connect(self._on_toggle_ball)
         bottom_layout.addWidget(self._ball_toggle_btn)
 
-        # 语言切换（保存到 QSettings，重启后生效 —— 界面文字没法热替换）
+        # 界面语言切换（立即热切换，由 main.py 调度；选中项在 retranslate 里也会同步）
         self._lang_combo = QComboBox()
         for code, label in i18n.SUPPORTED.items():
             self._lang_combo.addItem(label, code)
         index = self._lang_combo.findData(i18n.language())
         if index >= 0:
             self._lang_combo.setCurrentIndex(index)
-        self._lang_combo.setToolTip(tr("切换界面语言（重启后生效）",
-                                      "Switch UI language (takes effect after restart)", "表示言語を切り替える（再起動後に反映）"))
+        self._lang_combo.setToolTip(tr("切换界面语言（立即生效）",
+                                      "Switch UI language (takes effect immediately)", "表示言語を切り替える（即座に反映）"))
         self._lang_combo.currentIndexChanged.connect(self._on_language_changed)
         bottom_layout.addWidget(self._lang_combo)
 
@@ -321,6 +321,18 @@ class MainWindow(QMainWindow):
         self._points_btn.setText(tr("积分管理", "Points", "ポイント管理"))
         self._points_btn.setToolTip(
             tr("打开小组积分面板（也可右键悬浮球 → 积分管理）", "Open the points panel (or right-click the ball → Points)", "グループポイント画面を開く（フローティングボールを右クリック → ポイント管理 でも可）"))
+        # 下拉框选中项必须跟着当前语言走：预设切语言走的是 main.py 的
+        # i18n.set_language() → apply_language_live() → retranslate()，
+        # 不经过用户手点这个框，所以它停留在启动时的旧值（界面全日语、
+        # 框却显示"中文"）。setCurrentIndex 会触发 currentIndexChanged →
+        # _on_language_changed → 再 emit retranslate_requested → 死循环，
+        # 所以这里必须暂时屏蔽信号。文案用语言自身名字（autonym），不翻译。
+        want = i18n.language()
+        idx = self._lang_combo.findData(want)
+        if idx >= 0 and self._lang_combo.currentIndex() != idx:
+            blocked = self._lang_combo.blockSignals(True)
+            self._lang_combo.setCurrentIndex(idx)
+            self._lang_combo.blockSignals(blocked)
         self._lang_combo.setToolTip(tr("切换界面语言（立即生效）", "Switch UI language (takes effect immediately)", "表示言語を切り替える（即座に反映）"))
         self._about_btn.setText(tr("关于", "About", "バージョン情報"))
         self._about_btn.setToolTip(
