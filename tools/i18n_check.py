@@ -176,7 +176,20 @@ def main() -> int:
           (i18n.set_language("ja") or True) and
           (win.retranslate() or True) and win._browse_btn.text() == "参照...",
           f"browse={win._browse_btn.text()!r}")
+    # 预设/外部切语言走 i18n.set_language() → retranslate()，
+    # 下拉框选中项必须跟着对齐（界面全日语、框却显示"中文"的 bug），
+    # 且同步时不能回调 _on_language_changed 形成死循环。
+    live_requests.clear()
+    i18n.set_language("ja"); win.retranslate()
+    check("language combo follows i18n language on retranslate",
+          win._lang_combo.currentData() == "ja",
+          f"combo={win._lang_combo.currentData()!r}")
+    check("combo sync does not re-emit retranslate (no feedback loop)",
+          len(live_requests) == 0, f"requests={live_requests}")
     i18n.set_language("zh"); win.retranslate()
+    check("language combo follows back to zh",
+          win._lang_combo.currentData() == "zh",
+          f"combo={win._lang_combo.currentData()!r}")
 
     saved = []
     win.language_saved.connect(saved.append)
