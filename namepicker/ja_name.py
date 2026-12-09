@@ -13,8 +13,11 @@
     5. 中文行：原名
 
 数据源：resources/data/ja_on.json（Unicode Unihan kJapaneseOn，Unicode License v3），
-由 tools/pull_ja_data.py 生成。教室里零联网、零输入法、零老师工作量：
-老师只输中文名单，三行是渲染时派生。没查到音读的名字回退中文单行。
+由 tools/pull_ja_data.py 生成。teacher_picks.json 是老师钉的少数多音字；
+name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的少数人名用字修正
+（只提取读音结论这一个事实，不含 KANJIDIC2 数据，许可证见 SOURCE.json）。
+教室里零联网、零输入法、零老师工作量：老师只输中文名单，三行是渲染时派生。
+没查到音读的名字回退中文单行。
 
 字体（onedir 发布口径）：
     随包放 resources/fonts/NotoSansCJKjp-Regular.otf（开源，LICENSE 同目录）。
@@ -120,21 +123,27 @@ def _data_dir() -> Path | None:
 
 
 @lru_cache(maxsize=1)
-def _tables() -> tuple[dict, dict, dict]:
+def _tables() -> tuple[dict, dict, dict, dict]:
     d = _data_dir()
     if d is None:
-        return {}, {}, {}
+        return {}, {}, {}, {}
     def load(name: str) -> dict:
         try:
             return json.loads((d / name).read_text(encoding="utf-8"))
         except Exception:
             return {}
-    return load("ja_on.json"), load("variant.json"), load("teacher_picks.json")
+    return (load("ja_on.json"), load("variant.json"),
+            load("teacher_picks.json"), load("name_reading_fixes.json"))
 
 
 def _on_of(ch: str) -> str:
-    """逐字取一个音读：先归一字形，再按老师确认 > 首个候选。"""
-    on, variants, picks = _tables()
+    """逐字取一个音读：先归一字形，再按 老师确认 > 数据修正 > 首个候选。
+
+    修正表（name_reading_fixes.json）只放从 KANJIDIC2 交叉验证出的少数
+    人名用字（劉→RYUU、石→SEKI、莫→BAKU）。修正值必须在 Unihan 候选里
+    确实存在才生效——防止上游数据更新后钉一个不存在的读音。
+    """
+    on, variants, picks, fixes = _tables()
     if not on:
         return ""
     chain = [ch] + list(variants.get(ch, []))
@@ -142,9 +151,10 @@ def _on_of(ch: str) -> str:
         vals = on.get(c)
         if not vals:
             continue
-        pick = picks.get(c) or picks.get(ch)
-        if pick and pick in vals:
-            return pick
+        for table in (picks, fixes):
+            override = table.get(c) or table.get(ch)
+            if override and override in vals:
+                return override
         return str(vals[0])
     return ""
 

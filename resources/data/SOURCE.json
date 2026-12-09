@@ -1,6 +1,13 @@
 {
   "unicode_version": "12.1.0",
   "license": "Unicode License v3",
+  "reading_fixes": {
+    "file": "name_reading_fixes.json",
+    "note": "仅含 3 条读音结论（劉=RYUU、石=SEKI、莫=BAKU），经 KANJIDIC2 交叉验证得出。只采用读音事实本身，未复制 KANJIDIC2 的任何表/字段；读音对应关系属事实，不受著作权保护。KANJIDIC2 由 EDRDG 发布，CC BY-SA 4.0，原始来源 https://www.edrdg.org/kanjidic/kanjidic2.xml.gz 。",
+    "source": "KANJIDIC2 (EDRDG)",
+    "source_license": "CC BY-SA 4.0",
+    "source_url": "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz"
+  },
   "sources": {
     "kJapaneseOn": {
       "url": "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/kJapaneseOn.json",
