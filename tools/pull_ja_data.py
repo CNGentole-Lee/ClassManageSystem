@@ -12,8 +12,7 @@
         kZVariant.json          日体新旧字（楽 -> 樂）
 
 数据遵循 Unicode License v3，见生成的 UNICODE-LICENSE.txt。
-teacher_picks.json 是老师已确认的少数多音字读法，脚本不覆盖已存在的文件。
-name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的 3 条读音结论（只取事实，
+name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的少数读音结论（只取事实，
 不含其数据），surname_readings.json 是 100 常见姓氏的日语定型读音，
 reading_bridge.json 是多音字词源桥表。这些人工整理的文件脚本都不覆盖。
 """
@@ -29,9 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "resources" / "data"
 BASE = "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/"
 PROPS = ("kJapaneseOn", "kTraditionalVariant", "kZVariant")
-
-# 老师表单里已确认的读音（Unihan 给多候选时钉一个）。不进程序，放数据文件。
-TEACHER_PICKS = {"樂": "RAKU", "楽": "RAKU", "燃": "NEN"}
 
 # 从 KANJIDIC2 (EDRDG, CC BY-SA 4.0) 交叉验证出的人名用字读音。
 # 只取读音结论这一事实（姓氏在日语人名里的常规读法），不复制其数据表/字段：
@@ -107,14 +103,6 @@ def main() -> int:
         encoding="utf-8",
     )
     print("variant.json:", len(variants), "chars")
-
-    picks = OUT / "teacher_picks.json"
-    if not picks.exists():          # 老师改过就别覆盖
-        picks.write_text(
-            json.dumps(TEACHER_PICKS, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-        print("teacher_picks.json: created")
 
     fixes = OUT / "name_reading_fixes.json"
     if not fixes.exists():          # 人工精选的修正，别覆盖

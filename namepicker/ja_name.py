@@ -16,11 +16,14 @@
     6. 中文行：原名
 
 读音数据源（单字结论，优先级从高到低）：
-  * teacher_picks.json —— 老师亲自确认的多音字；
   * surname_readings.json —— 100 常见姓氏的日语定型读音（汉音优先）；
   * name_reading_fixes.json —— 从 KANJIDIC2 交叉验证的少数人名用字修正；
   * ja_on.json —— Unicode Unihan kJapaneseOn（Unicode License v3），
     一万多字的兜底，由 tools/pull_ja_data.py 生成。
+
+  原来的 teacher_picks.json（老师钉的三个字）已删除：其中的 樂=RAKU
+  由语义判定接管（且更准，"音乐"能判 GAKU），燃=NEN 本就是 Unihan 首位。
+  不再有"老师钦定"这条特殊通道，所有读音一视同仁都是数据。
 
 语义判定数据源：
   * reading_bridge.json —— 高频多音字"中文读音 -> 日语音读"的词源桥表，
@@ -138,18 +141,18 @@ def _data_dir() -> Path | None:
 
 
 @lru_cache(maxsize=1)
-def _tables() -> tuple[dict, dict, dict, dict, dict, dict]:
+def _tables() -> tuple[dict, dict, dict, dict, dict]:
     d = _data_dir()
     if d is None:
-        return {}, {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     def load(name: str) -> dict:
         try:
             return json.loads((d / name).read_text(encoding="utf-8"))
         except Exception:
             return {}
     return (load("ja_on.json"), load("variant.json"),
-            load("teacher_picks.json"), load("surname_readings.json"),
-            load("name_reading_fixes.json"), load("reading_bridge.json"))
+            load("surname_readings.json"), load("name_reading_fixes.json"),
+            load("reading_bridge.json"))
 
 
 # pypinyin 惰性加载：源码已 vendor 进项目（vendor/pypinyin，MIT），
@@ -220,7 +223,7 @@ def _semantic_on(ch: str, name_zh: str, fallback: str) -> str:
     任何一步不满足就用 fallback（原有姓氏表/修正表/Unihan 首位结论）。
     同一个字在不同名字里可判出不同读音——这正是语义判定的价值。
     """
-    on, variants, _, _, _, bridge = _tables()   # 一次解包，别重复调用
+    on, variants, _, _, bridge = _tables()      # 一次解包，别重复调用
     entry = bridge.get(ch)
     if not isinstance(entry, dict) or "map" not in entry:
         return fallback
@@ -243,20 +246,20 @@ def _semantic_on(ch: str, name_zh: str, fallback: str) -> str:
 
 
 def _on_of(ch: str) -> str:
-    """逐字取一个音读：归一字形后按 老师确认 > 姓氏表 > 数据修正 > 首候选。
+    """逐字取一个音读：归一字形后按 姓氏表 > 数据修正 > 首候选。
 
     优先级：
-      1. teacher_picks —— 老师亲自确认的，最高；
-      2. surname_readings —— 100 常见姓氏的日语定型读音（汉音优先），
+      1. surname_readings —— 100 常见姓氏的日语定型读音（汉音优先），
          这是权威源，自身即读音依据，不受 Unihan 候选限制（如賈=KA、
          叶=YOU 在 Unihan 里没有对应候选）；
-      3. name_reading_fixes —— 从 KANJIDIC2 交叉验证的少数人名用字；
-      4. Unihan 首个候选 —— 兜底，覆盖一万多字。
+      2. name_reading_fixes —— 从 KANJIDIC2 交叉验证的少数人名用字；
+      3. Unihan 首个候选 —— 兜底，覆盖一万多字。
 
-    picks/fixes 是"从候选里挑一个"，所以必须 in vals 才生效（防上游换数据
+    fixes 是"从候选里挑一个"，所以必须 in vals 才生效（防上游换数据
     后钉无效读音）；姓氏表是独立权威源，直接用。
+    多音字的语境判定在 translate() 层用语义桥表接管，见 _semantic_on。
     """
-    on, variants, picks, surnames, fixes, _bridge = _tables()
+    on, variants, surnames, fixes, _bridge = _tables()
     if not on:
         return ""
     chain = [ch] + list(variants.get(ch, []))
@@ -264,10 +267,6 @@ def _on_of(ch: str) -> str:
         vals = on.get(c)
         if not vals:
             continue
-        # 老师确认：必须从候选里挑
-        pick = picks.get(c) or picks.get(ch)
-        if pick and pick in vals:
-            return pick
         # 姓氏定型读音：独立权威源，不校验候选
         surname = surnames.get(c) or surnames.get(ch)
         if surname:
@@ -307,10 +306,14 @@ def resolve(name_zh: str) -> tuple[str, str, str]:
     return translate(name_zh)
 
 
-def reload_picks() -> None:
-    """老师改了数据文件后热重载（无需重启）。清表缓存即可，
+def reload_reading_data() -> None:
+    """数据文件改了之后热重载（无需重启）。清表缓存即可，
     拼音结果缓存按名字键、内容不变，不必清。"""
     _tables.cache_clear()
+
+
+# 兼容旧名（早期叫 reload_picks，那时只有老师钉的 picks 一张表）
+reload_picks = reload_reading_data
 
 
 # ---------------------------------------------------------------------------
