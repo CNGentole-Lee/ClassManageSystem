@@ -1,3 +1,3 @@
 PySide6
 cryptography
-pypinyin>=0.53,<1.0   # 中文多音字消歧（MIT，离线）；日语三行名的语义判定
+# 中文多音消歧 pypinyin 已 vendor 进 vendor/pypinyin（MIT），无需 pip 安装

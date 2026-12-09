@@ -58,6 +58,19 @@ following third-party components, each retaining its own license and copyright.
 - 版权 / Copyright: Eli Bendersky and contributors
 - 主页 / Homepage: https://github.com/eliben/pycparser
 
+### pypinyin（随源码 vendor / vendored in source tree）
+
+- 版本 / Version: 0.55.0
+- 许可证 / License: **MIT**
+- 版权 / Copyright: 2016 mozillazg, 闲耘 <hotoo.cn@gmail.com>
+- 主页 / Homepage: https://github.com/mozillazg/python-pinyin
+- 说明：源码原样 vendor 在 `vendor/pypinyin/`，用于日语三行名的中文多音字
+  语义判定。MIT 许可证全文见 `vendor/pypinyin/LICENSE.txt`。不从 pip 安装，
+  教室机零联网也能运行。
+  Vendored verbatim under `vendor/pypinyin/` for Chinese polyphone
+  disambiguation in the Japanese name cards. Full MIT text is in
+  `vendor/pypinyin/LICENSE.txt`. No pip install required at runtime.
+
 ### libsodium
 
 - 版本 / Version: 由 native 模块静态链接 / statically linked into the native module
@@ -103,6 +116,7 @@ This project is not affiliated with, or endorsed by, those companies.
 
 - Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - LGPL v3: https://www.gnu.org/licenses/lgpl-3.0.html
+- MIT: https://opensource.org/license/mit
 - MIT-0: https://opensource.org/license/mit-0
 - BSD-3-Clause: https://opensource.org/license/bsd-3-clause
 - ISC: https://opensource.org/license/isc-license-txt

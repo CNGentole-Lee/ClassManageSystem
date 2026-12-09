@@ -215,6 +215,7 @@ DEPENDENCIES = [
     ("cryptography", "50.x", "Apache-2.0 OR BSD-3-Clause", ""),
     ("cffi", "2.x", "MIT-0", ""),
     ("pycparser", "3.x", "BSD-3-Clause", ""),
+    ("pypinyin", "0.55.0", "MIT", "vendored"),
     ("libsodium", "static", "ISC", "native-only"),
     ("Python", "3.14.x", "PSF-2.0", "bundled"),
 ]
@@ -224,6 +225,7 @@ DEPENDENCY_NOTES = {
     "dynamic": ("动态链接、可替换", "dynamically linked, replaceable"),
     "native-only": ("仅存在于原生模块内部", "only inside the native module"),
     "bundled": ("打包时随附解释器", "interpreter bundled"),
+    "vendored": ("源码内置、无需安装", "vendored in source, no install needed"),
 }
 
 

@@ -23,6 +23,7 @@
       "library": "pypinyin",
       "version": "0.55.0",
       "license": "MIT",
+      "vendored": "vendor/pypinyin（源码内置，不从 pip 安装；许可证见 vendor/pypinyin/LICENSE.txt）",
       "role": "中文多音消歧（phrases_dict 短语词库），纯离线、惰性加载"
     }
   },
