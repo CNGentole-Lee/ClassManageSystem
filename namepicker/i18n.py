@@ -1,17 +1,23 @@
-"""i18n —— 中英双语。
+"""i18n —— 中文 / English / 日本語 三语界面文案。
 
-用法::
+用法（第三参是日语；省略时日语回退英文）::
 
     from .i18n import tr
-    label.setText(tr("彻底重置", "Reset all"))
-    status.setText(tr("已加载 {n} 个名字", "{n} names loaded", n=count))
+    label.setText(tr("彻底重置", "Reset all", "すべてリセット"))
+    status.setText(tr("已加载 {n} 个名字", "{n} names loaded", "{n} 個の名前を読み込みました", n=count))
+    legacy.setText(tr("旧措辞", "Old wording"))       # 日语自动回退英文
 
-需要同时保留两种语言（操作日志）时用 :func:`both`::
+需要长期留存、跨版本可比对的中英双版本（操作日志 / C++ 错误串）用
+:func:`both`，它刻意只产中英二元组，不随界面语言漂移::
 
     zh, en = both("第{d}组", "Group {d}", d=index)
 
+语言切换是热切换（retranslate + 脏标记，不重启），由 main.py 调度；
+预设可以绑定自己的语言，切预设即切界面语言。详见 main_window.retranslate()
+与 ja_mode.py。
+
 为什么不用 Qt 的 .ts/.qm：
-    * 本程序的字符串几乎都带参数与业务语义，用 `tr(zh, en)` 就地维护更直观；
+    * 本程序的字符串几乎都带参数与业务语义，用 `tr(zh, en, ja)` 就地维护更直观；
     * tools/ 下大量脚本不依赖 Qt，也能用同一套。
 """
 

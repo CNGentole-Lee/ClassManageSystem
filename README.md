@@ -10,6 +10,8 @@
 
   <a href="#english"><img alt="English" src="https://img.shields.io/badge/README-English-blue?style=flat-square"></a>
 
+  <a href="README-ja.md"><img alt="日本語" src="https://img.shields.io/badge/README-日本語-green?style=flat-square"></a>（AI 生成・未审核 / 非公式）
+
 </p>
 
 <p align="center">
@@ -43,7 +45,7 @@
 </p>
 
 <p align="center">
-  <sub>本页中英双语 · This page is bilingual — 点上方徽章或下方链接切换 / use the badges or links above to switch</sub>
+  <sub>本页中英双语 · This page is bilingual — 点上方徽章切换 / use the badges above to switch · 日本語版另见 README-ja.md（AI 生成未审核，以英文为准）</sub>
 </p>
 
 ---
@@ -61,7 +63,7 @@
 - [功能特性](#功能特性)
 - [快速开始](#快速开始)
 - [使用说明](#使用说明)
-- [界面语言（中文 / English）](#界面语言中文--english)
+- [界面语言（中文 / English / 日本語）](#zh-language)
 - [数据与安全](#数据与安全)
 - [核心设计：为什么不用纯随机](#核心设计为什么不用纯随机)
 - [跨平台支持](#跨平台支持)
@@ -100,7 +102,9 @@
 
 ### 抽选结果弹窗
 
-连抽只弹一个窗口，多个名字同时滚动、一起揭晓，`✕` 关闭或 5 秒后自动消失。
+连抽只弹一个窗口，多个名字同时滚动、一起揭晓。揭晓后按人数停留：1~2 人 5 秒、
+3~6 人 20 秒、7 人以上 60 秒，期间显示倒计时，点醒目的 `✕` 可随时手动关闭——
+长名单念完再关，不用急着回面板。
 
 ![结果弹窗](docs/images/draw-popup.png)
 
@@ -176,7 +180,8 @@
 ### 课堂操作（不打断讲课）
 
 - 双击悬浮球 → 抽 1 人；右键 → 连抽 2~10 人 / 积分管理 / 打开管理面板。
-- 揭晓前有滚动动画（1.8 秒），结果弹窗居中、带 `✕`、5 秒后自动关闭。
+- 揭晓前有滚动动画（1.8 秒），结果弹窗居中、带醒目的 `✕` 和倒计时；
+  揭晓后按人数停留 5s / 20s / 60s（1~2 / 3~6 / 7+ 人），可随时手动关闭。
 - 连抽只弹一个窗口，多个名字同时滚动、一起揭晓。
 - 悬浮球与弹窗都不抢焦点。
 
@@ -216,7 +221,7 @@
 
 ### 环境要求
 
-- Windows 10 及以上（主要目标平台）、macOS 11 及以上；Linux 未验证。
+- Windows 10 及以上（主要目标平台）、macOS 11 及以上。**不提供 Linux 版本**（无 ELF 二进制，长期搁置）。
 - Python 3.10+、PySide6、cryptography（仅源码运行需要）。
 - **原生模块** `native/cmd_sign` 与 `native/cmd_verify`（Windows 加 `.exe`）：源码运行时必须存在，
   否则程序降级为「只读 + 状态栏提示」，不会崩溃。构建方法见「开发注意事项」。
@@ -327,30 +332,49 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ---
 
-## 界面语言（中文 / English）
+<a id="zh-language"></a>
 
-界面、对话框、托盘/悬浮球菜单、操作日志全部支持中英双语。
+## 界面语言（中文 / English / 日本語）
 
-- **切换方式**：管理面板底栏的语言下拉框（`中文` / `English`）。切换后会询问
-  **是否立即重启**；选「是」会自动退出并重新拉起一个新进程，选「否」则下次启动生效。
-- **生效时机**：界面文字不做热替换（Qt 没有 `retranslateUi`），因此需要重启。
+界面、对话框、托盘/悬浮球菜单全部支持**三语**，切换**立即生效、无需重启**。
+
+- **切换方式**：管理面板底栏的语言下拉框（`中文` / `English` / `日本語`）。
+  选中即热切换——所有常驻窗口用 `retranslate()` 惰性求值 + 脏标记刷新，
+  隐藏的窗口打标记、`showEvent` 时补刷，不做无用重绘；弹窗菜单/预设窗口
+  每次现建，下次打开天然是新语言。**不弹「是否重启」询问**。
+- **预设可绑定语言**：每个课堂预设可以单独设语言（跟随全局 / 中文 / English /
+  日本語），切预设即切界面语言，不用每次回设置里改。
 - **默认值**：首次运行跟随系统语言；之后以保存的选择为准。
-- **临时覆盖**：`CLASSMANAGE_LANG=zh|en` 环境变量，优先级最高，不写回设置
+- **临时覆盖**：`CLASSMANAGE_LANG=zh|en|ja` 环境变量，优先级最高，不写回设置
   （截图与自动化测试用）。
-- **操作日志**：每条记录同时保存中文和 English 两个版本，查看器里两行一起显示，
-  所以切换语言不会让历史记录变成看不懂的语言。
+- **操作日志**：每条记录仍固定保存**中英两版**（长期留存、跨版本可比对，
+  不随界面语言漂移），查看器里两行一起显示；界面是日语时日志依然可读。
 - **默认组名跟随语言**：还叫默认名的小组会显示为当前语言的默认名
-  （中文 `第一组…` ↔ 英文 `Group 1…`）；**老师自定义过的组名保持原样**，
-  不会被切换语言改写。日志内容同样不会被改写。
+  （中文 `第一组…` / 英文 `Group 1…` / 日语 `第1组…`）；**老师自定义过的组名
+  保持原样**，不会被切换语言改写。日志内容同样不会被改写。
 - **语言存两份**：`config.dat` 的 `meta.language` 与 `QSettings` 各存一份。启动顺序为
   `CLASSMANAGE_LANG` 环境变量 > `config.dat` > `QSettings` > 系统语言。
   （缘由：Windows 上注册表可能被重定向或受权限限制，只靠 QSettings 会出现“切了没生效”。）
-- **立即重启防竞态**：新进程带 `--restarted` 启动，单实例会最多等 6 秒让旧进程交出锁；
-  旧进程确认交接后**当场强退**（`os._exit`），不会在退出保存期间留一个旧语言的
-  悬浮球在新球旁边。`QProcess.startDetached` 失败时退回 `subprocess`
-  （Windows 带 `DETACHED_PROCESS`）。
-- **启动诊断**：配置同目录的 `startup.log` 记录每次启动的版本、是否 frozen/restarted、
-  三个来源读到的语言、最终语言、单实例结果与重启结果（最近 40 行，失败静默）。
+- **启动诊断**：配置同目录的 `startup.log` 记录每次启动的版本、是否 frozen、
+  三个来源读到的语言与最终语言、单实例结果（最近 40 行，失败静默）。
+- **重启机制仍保留**：`restart.py` 的立即重启/交接锁/强杀旧实例逻辑仍在
+  （`main.py` 仍连接 `restart_requested`），供需要整体重启的场景使用；
+  但**界面语言切换已不再走它**——热切换取代了"重启才生效"。
+
+### 日语三行名模式
+
+开启日语（界面选 `日本語`，或在预设里设日语）后，抽签卡片渲染成三行：
+**罗马音（小） / 假名（正常） / 中文原名（略小）**，字号恒满足 罗马音 < 中文 < 假名。
+
+- 无需输入法：老师只输中文名单，三行渲染时派生；教室机零联网。
+- **多音字按语义判定**：整名交给 `pypinyin` 定中文读音，再经词源桥表选对应
+  日语音读——「音乐」读 GAKU（音乐词源）、「欢乐/天乐」读 RAKU（欢乐词源）。
+  同一个字在不同名字里能判出不同读音。
+- 常见姓氏用定型读音表（100 姓，汉音优先）；其余字查 Unihan 音读表兜底。
+- 查不到音读的字回退中文单行，不弹窗、不猜。
+- 字体 `Noto Sans CJK JP`（OFL-1.1）随包；数据源与许可见
+  [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) 与
+  `resources/data/SOURCE.json`。
 
 | 中文界面                                    | English UI                                               |
 | --------------------------------------- | -------------------------------------------------------- |
@@ -419,7 +443,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 | ---------------- | -------------------------------------- | ---------- |
 | `config.dat`     | 加密主文件（AES-256-GCM）                     | 读 + 写      |
 | `config.dat.bak` | 同目录加密备份                                | 读（回档）+ 写   |
-| `QSettings` 隐蔽备份 | Windows 注册表 / macOS plist / Linux conf | 读（回档）+ 写   |
+| `QSettings` 隐蔽备份 | Windows 注册表 / macOS plist（`QSettings` 自带跨平台后端） | 读（回档）+ 写   |
 | `config.ini`     | 明文查看副本                                 | **只写，永不读** |
 
 ```text
@@ -464,10 +488,11 @@ config.dat → config.dat.bak → QSettings 隐蔽备份 → 旧版明文（一�
 ```text
 Windows : HKCU\Software\YourOrg\ClassManageSystem
 macOS   : ~/Library/Preferences/com.YourOrg.ClassManageSystem.plist
-Linux   : ~/.config/YourOrg/ClassManageSystem.conf
 ```
 
-用 `QSettings` 而非 `winreg`，一套代码三平台通用，macOS 下不会 `ModuleNotFoundError`。写入失败静默忽略，绝不影响主流程。
+用 `QSettings` 而非 `winreg`，一套代码在 Windows/macOS 下通用，不会 `ModuleNotFoundError`。
+写入失败静默忽略，绝不影响主流程。（源码还保留了 Linux 的 `~/.config` 分支作为
+防御性兼容，但项目不发布 Linux 二进制、不提供官方支持。）
 
 ### `points_log.dat`（操作日志）
 
@@ -511,8 +536,8 @@ Linux   : ~/.config/YourOrg/ClassManageSystem.conf
 配置与日志写在**程序所在目录**旁（打包后是 EXE / `.app` 同级目录，不在 `.app` 包内部）；若该目录不可写，则整体回退到：
 
 ```text
-Windows        : %APPDATA%\ClassTerminal2411\
-macOS / Linux  : ~/ClassTerminal2411/
+Windows  : %APPDATA%\ClassTerminal2411\
+macOS    : ~/ClassTerminal2411/
 ```
 
 ---
@@ -570,21 +595,26 @@ python tools/fairness_burnin.py
 
 ## 跨平台支持
 
-| 能力            | Windows                                 | macOS                                                        | Linux         |
-| ------------- | --------------------------------------- | ------------------------------------------------------------ | ------------- |
-| 抽选 / 积分 / 日志  | ✅                                       | ✅                                                            | 未验证           |
-| 盖住全屏应用        | ✅ `SetWindowPos`                        | ✅ accessory 策略 + 浮层属性（已实测）                                   | 未验证           |
-| 对话框显示在全屏应用之上  | ✅ `SetWindowPos(HWND_TOPMOST)`（2.0.0 起） | ✅ 对话框抬到 level 26（已实测）                                        | 未验证           |
-| 对话框定位（主窗口隐藏时） | ✅ 按鼠标所在屏幕居中                             | ✅ 按鼠标所在屏幕居中                                                  | 未验证           |
-| 托盘 / 菜单栏图标    | ✅ 彩色托盘图标                                | ✅ 模板图；**菜单栏自动隐藏时不显示**                                        | 未验证           |
-| 浅色 / 深色模式     | ❌ 不自动跟随（可环境变量强制）                        | ✅ 跟随系统                                                       | 未验证           |
-| 系统级隐蔽备份       | ✅ HKCU 注册表                              | ✅ `~/Library/Preferences` plist                              | ✅ `~/.config` |
-| 悬浮球置顶         | ✅ `SetWindowPos(HWND_TOPMOST)`          | ✅ 层级 + `CanJoinAllSpaces`/`FullScreenAuxiliary`/`Stationary` | 未验证           |
-| Dock 图标       | —                                       | ❌ 无（accessory 策略的代价，见下）                                      | —             |
-| 开机自启动         | ✅ 注册表 Run 项                             | ✅ LaunchAgent                                                | ❌（返回失败）       |
-| 冻结后数据位置       | ✅ EXE 同级目录                              | ✅ `.app` **同级**目录（不在包内）                                      | —             |
+> **仅支持 Windows 和 macOS**：本项目只发布这两个平台的二进制（`.exe` / `.dmg`），
+> 没有 Linux 可执行文件（ELF），Linux 长期搁置、不提供官方支持。源码里的
+> `sys.platform` 分支只为防御性兼容（避免在没有 `winreg` 的环境里崩溃），
+> 不代表 Linux 可用。
 
-设计约定：**不直接 `import winreg`**（改为 `try/except ImportError`），平台专有调用全部包在 `try/except` 里并静默降级；存储层统一走 PySide6 自带的 `QSettings`；配色与字体统一由 `namepicker/theme.py` 提供。
+| 能力            | Windows                                 | macOS                                                        |
+| ------------- | --------------------------------------- | ------------------------------------------------------------ |
+| 抽选 / 积分 / 日志  | ✅                                       | ✅                                                            |
+| 盖住全屏应用        | ✅ `SetWindowPos`                        | ✅ accessory 策略 + 浮层属性（已实测）                                   |
+| 对话框显示在全屏应用之上  | ✅ `SetWindowPos(HWND_TOPMOST)`（2.0.0 起） | ✅ 对话框抬到 level 26（已实测）                                        |
+| 对话框定位（主窗口隐藏时） | ✅ 按鼠标所在屏幕居中                             | ✅ 按鼠标所在屏幕居中                                                  |
+| 托盘 / 菜单栏图标    | ✅ 彩色托盘图标                                | ✅ 模板图；**菜单栏自动隐藏时不显示**                                        |
+| 浅色 / 深色模式     | ❌ 不自动跟随（可环境变量强制）                        | ✅ 跟随系统                                                       |
+| 系统级隐蔽备份       | ✅ HKCU 注册表                              | ✅ `~/Library/Preferences` plist                              |
+| 悬浮球置顶         | ✅ `SetWindowPos(HWND_TOPMOST)`          | ✅ 层级 + `CanJoinAllSpaces`/`FullScreenAuxiliary`/`Stationary` |
+| Dock 图标       | —                                       | ❌ 无（accessory 策略的代价，见下）                                      |
+| 开机自启动         | ✅ 注册表 Run 项                             | ✅ LaunchAgent                                                |
+| 冻结后数据位置       | ✅ EXE 同级目录                              | ✅ `.app` **同级**目录（不在包内）                                      |
+
+设计约定：**不直接 `import winreg`**（改为 `try/except ImportError`），平台专有调用全部包在 `try/except` 里并静默降级；存储层统一走 PySide6 自带的 `QSettings`；配色与字体统一由 `namepicker/theme.py` 提供。这些守卫是为了在 macOS 上不崩，不是 Linux 支持承诺。
 
 ---
 
@@ -668,7 +698,12 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 ├── names.txt                        # 示例名单
 ├── LICENSE                          # Apache License 2.0 全文
 ├── NOTICE                           # 版权与归属声明（Apache-2.0 要求）
-├── THIRD-PARTY-NOTICES.md           # PySide6 / Qt / libsodium 等第三方声明
+├── THIRD-PARTY-NOTICES.md           # 全部第三方组件与随包数据的许可声明
+├── vendor/                          # 源码内置的第三方 Python 包
+│   └── pypinyin/                    # 中文多音消歧（MIT，LICENSE.txt 同目录）
+├── resources/                       # 随包只读数据（手动放 onedir 整目录）
+│   ├── data/                        # 音读表/字形归一/姓氏/词源桥 + SOURCE.json + Unicode 许可
+│   └── fonts/                       # Noto Sans CJK JP 字体 + OFL 许可
 ├── native/                          # 原生模块（只发布二进制；源码不进仓库）
 │   ├── LICENSE                      # 专有许可：随程序使用，禁止单独分发/逆向
 │   ├── cmd_sign / cmd_verify         # 签名器 / 验证器（macOS 二进制）
@@ -697,7 +732,9 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   ├── integrity.py                 # 链完整性/防篡改判定
 │   ├── guard.py                     # 启动时的安全守卫
 │   ├── sntp.py                      # 网络时间校准（防时间回拨）
-│   ├── i18n.py                      # 中英双语：tr() / both() / Qt 翻译装载
+│   ├── i18n.py                      # 三语：tr(zh,en,ja) / both() / Qt 翻译装载
+│   ├── ja_name.py                   # 日语三行名：音读+语义判定+桥表
+│   ├── ja_mode.py                   # 日语三行名开关（跟随预设）
 │   ├── atomic.py                    # 原子替换 + Windows 占用重试
 │   ├── dialogs.py                   # 对话框定位：隐藏父窗口、屏幕居中、延后打开
 │   ├── win_window.py                # Windows：对话框置顶（SetWindowPos）
@@ -995,7 +1032,8 @@ tasklist | findstr /I "python ClassManage"  # Windows
   理论上仍可提取运行中的密钥。这是「单机 + 同账户」的前提决定的上限，不是实现缺陷。
 - **完整快照还原不在防护范围**：同时替换 `Data/`、`config.dat` 与 `~/.cache/classmanage/`
   的整机快照可以骗过校验（需要知道三处位置，属于蓄意伪造）。
-- **Linux 未验证**：代码有平台守卫不会崩，但托盘/置顶行为未测试。
+- **无 Linux 版本**：只发布 Windows/macOS 二进制；没有 ELF 可执行文件，
+  Linux 长期搁置，不提供官方支持（源码里的平台守卫只保证不崩，不代表可用）。
 
 ---
 
@@ -1039,8 +1077,26 @@ limitations under the License.
 
 **关于依赖：** 本项目使用 **PySide6**（LGPL v3）与 **Qt 6**（LGPL v3），
 因此 Qt 部分要求**动态链接并允许用户替换 Qt 库**（安装包以目录形态分发即满足）。
-其余依赖：shiboken6（LGPL v3）、cryptography（Apache-2.0 OR BSD-3-Clause）、
-cffi（MIT-0）、pycparser（BSD-3-Clause）、libsodium（ISC）。
+其余运行时依赖：shiboken6（LGPL v3）、cryptography（Apache-2.0 OR BSD-3-Clause）、
+cffi（MIT-0）、pycparser（BSD-3-Clause）、libsodium（ISC，静态链接进私有原生模块）、
+以及源码内置的 **pypinyin 0.55.0**（MIT，用于日语三行名的多音字语义判定，
+`vendor/pypinyin/`，不从 pip 安装）。
+
+**随包数据及其许可：**
+
+- **Noto Sans CJK JP 字体**（`resources/fonts/`，日语卡片字形）——
+  SIL Open Font License 1.1，全文见 `resources/fonts/OFL-LICENSE.txt`；
+- **Unihan 音读/字形数据**（`resources/data/ja_on.json`、`variant.json`）——
+  Unicode License v3，全文见 `resources/data/UNICODE-LICENSE.txt`；
+- **自建读音表**（姓氏表 / 音读修正 / 词源桥表）——只含读音与词源对应关系
+  （语言事实，不受著作权保护），来源逐条记在 `resources/data/SOURCE.json`；
+  其中少数修正经 KANJIDIC2（EDRDG，CC BY-SA 4.0）交叉验证，但只取读音结论，
+  原表未复制、未随包分发。
+
+完整清单见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)；
+随包许可证全文：`LICENSE`（Apache-2.0）、`vendor/pypinyin/LICENSE.txt`（MIT）、
+`resources/fonts/OFL-LICENSE.txt`（OFL-1.1）、
+`resources/data/UNICODE-LICENSE.txt`（Unicode v3）。
 
 **历史版本：** 3.0.0 之前的版本（含 2.0.0）以 GPL-3.0 发布，收到过那些版本的
 人仍可继续按 GPL-3.0 使用它们（许可证不可收回）；自 **3.0.0** 起改为 Apache-2.0。
@@ -1071,7 +1127,7 @@ or subtract group points while PowerPoint stays in full screen.
 - [Features](#en-features)
 - [Quick start](#en-quick-start)
 - [Usage](#en-usage)
-- [UI language (中文 / English)](#en-language)
+- [UI language (中文 / English / 日本語)](#en-language)
 - [Data and security](#en-data)
 - [Core design: why not plain random](#en-design)
 - [Platform support](#en-platform)
@@ -1116,8 +1172,9 @@ Every entry stores both Chinese and English:
 
 ### Draw result popup
 
-A multi-draw opens a single window where all names roll and are revealed together;
-close it with `✕` or let it disappear after 5 seconds.
+A multi-draw opens a single window where all names roll and are revealed together.
+After the reveal it stays 5s (1–2 names), 20s (3–6) or 60s (7+) with a visible
+countdown — close early with the prominent `✕` once the names have been read out.
 
 ![Result popup](docs/images/draw-popup-en.png)
 
@@ -1210,8 +1267,9 @@ teacher stays in full-screen slides and interacts with the app like a remote con
 
 - Double-click the ball to draw one name; right-click to draw 2–10, open the points
   panel, or open the management panel.
-- A 1.8-second rolling animation precedes the reveal; the result popup is centred,
-  has a `✕`, and closes after 5 seconds.
+- A 1.8-second rolling animation precedes the reveal; the result popup is centred
+  with a prominent `✕` and a countdown. After the reveal it stays 5s / 20s / 60s
+  by draw count (1–2 / 3–6 / 7+) and can be closed manually at any time.
 - A multi-draw opens a single window where every name rolls and is revealed together.
 - Neither the ball nor the popups steals focus.
 
@@ -1262,7 +1320,8 @@ teacher stays in full-screen slides and interacts with the app like a remote con
 
 ### Requirements
 
-- Windows 10 or later (primary target), macOS 11 or later; Linux untested.
+- Windows 10 or later (primary target), macOS 11 or later. **No Linux build is
+  provided** (no ELF binary; Linux support is shelved indefinitely).
 - Python 3.10+, PySide6 and cryptography (only needed when running from source).
 - The **native modules** `native/cmd_sign` and `native/cmd_verify` (`.exe` on Windows) must exist when running
   from source; without it the app degrades to read-only with a status-bar notice and does
@@ -1391,35 +1450,57 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 
 <a id="en-language"></a>
 
-## UI language (中文 / English)
+## UI language (中文 / English / 日本語)
 
-The UI, dialogs, tray and ball menus, and the operation log are all bilingual.
+The UI, dialogs, tray and ball menus support **three languages**, switched
+**live with no restart**.
 
 - **How to switch**: the language dropdown at the bottom of the management panel
-  (`中文` / `English`). You are then asked **whether to restart now**; choosing Yes quits
-  and relaunches the app, choosing No applies the change on the next start.
-- **When it applies**: UI strings are not swapped live (Qt has no `retranslateUi`),
-  hence the restart.
+  (`中文` / `English` / `日本語`). Selecting one switches instantly — every live
+  window calls `retranslate()` with lazy evaluation and dirty flags; hidden windows
+  are marked and refresh on `showEvent`, so no redundant repaint happens. Popup menus
+  and the profile dialog are rebuilt on open, so they pick up the new language for free.
+  **No "restart now?" prompt any more.**
+- **Per-profile language**: each class profile can bind its own language (follow app /
+  Chinese / English / Japanese); switching profiles switches the UI language too.
 - **Default**: follows the system language on first run, then the saved choice.
-- **Override**: `CLASSMANAGE_LANG=zh|en` has the highest priority and is never written
+- **Override**: `CLASSMANAGE_LANG=zh|en|ja` has the highest priority and is never written
   back (used by screenshots and automated tests).
-- **Operation log**: every entry stores both Chinese and English and the viewer shows
-  both lines, so switching language never turns history into gibberish.
+- **Operation log**: entries still store a fixed **Chinese + English pair** (kept for
+  long-term, cross-version comparison; it does not drift with the UI language) and the
+  viewer shows both lines — history stays readable even in Japanese UI.
 - **Default group names follow the language**: groups still using a default name are
-  shown in the current language (`第一组…` ↔ `Group 1…`); **names the teacher
+  shown in the current language (`第一组…` / `Group 1…` / `第1组…`); **names the teacher
   customised are left untouched**, as is the log content.
 - **The language is stored twice**: in `config.dat` (`meta.language`) and in `QSettings`.
   Startup order: `CLASSMANAGE_LANG` env var > `config.dat` > `QSettings` > system language.
   (Reason: on Windows the registry can be redirected or permission-restricted, so
   `QSettings` alone made the switch look ineffective.)
-- **Restart race protection**: the new process starts with `--restarted`, and the
-  single-instance guard waits up to 6 seconds for the old process to hand over the lock;
-  once confirmed, the old process **exits immediately** (`os._exit`) so no old-language
-  ball lingers beside the new one during slow exit saves. If `QProcess.startDetached`
-  fails it falls back to `subprocess` (`DETACHED_PROCESS` on Windows).
-- **Startup diagnostics**: `startup.log` next to the config records version, frozen/restarted,
-  the language read from all three sources, the effective language, the single-instance
-  result and whether a restart was started (last 40 lines, failures silent).
+- **Startup diagnostics**: `startup.log` next to the config records version, frozen
+  state, the language read from all three sources, the effective language and the
+  single-instance result (last 40 lines, failures silent).
+- **Restart mechanism retained**: the immediate-restart / lock-handover / kill-old
+  logic in `restart.py` is still wired (`main.py` connects `restart_requested`) for
+  scenarios that need a full restart, but **language switching no longer uses it** —
+  live retranslation replaced "restart to apply".
+
+### Japanese three-line name mode
+
+With Japanese enabled (UI set to `日本語`, or a profile bound to Japanese), draw cards
+render three lines: **romaji (small) / kana (normal) / original Chinese name (slightly
+smaller)**, with sizes always romaji < Chinese < kana.
+
+- No IME needed: the teacher types only the Chinese list; the three lines are derived
+  at render time. Works fully offline in the classroom.
+- **Polyphone disambiguation by meaning**: the whole name goes through `pypinyin` to
+  determine each character's Chinese reading, then an etymology bridge table maps it
+  to the matching Japanese on-reading — "音乐" → GAKU (music etymon), "欢乐/天乐" →
+  RAKU (joy etymon). The same character can read differently in different names.
+- Common surnames use a fixed 100-surname table (kan-on first); other characters fall
+  back to Unihan's on-readings.
+- Characters with no on-reading fall back to a single Chinese line — no popup, no guess.
+- Font `Noto Sans CJK JP` (OFL-1.1) is bundled; data sources and licences are in
+  [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and `resources/data/SOURCE.json`.
 
 | Chinese UI                                            | English UI                                               |
 | ----------------------------------------------------- | -------------------------------------------------------- |
@@ -1493,7 +1574,7 @@ only keep a cache and view-only copy, overwritten by the chain replay on startup
 | ------------------------- | ------------------------------------------- | -------------------------- |
 | `config.dat`              | primary encrypted file (AES-256-GCM)        | read + write               |
 | `config.dat.bak`          | encrypted backup next to it                 | read (restore) + write     |
-| `QSettings` hidden backup | Windows registry / macOS plist / Linux conf | read (restore) + write     |
+| `QSettings` hidden backup | Windows registry / macOS plist (`QSettings` cross-platform backend) | read (restore) + write     |
 | `config.ini`              | plain-text view copy                        | **write only, never read** |
 
 ```text
@@ -1514,7 +1595,7 @@ Whenever a lower level succeeds, the levels above it are rewritten (automatic re
 ### Key
 
 - A 32-byte key is generated on first run at `~/.classmanage_key` (mode `600` on
-  macOS/Linux).
+  macOS).
 - It is not hard-coded in the source and is isolated per user account.
 - If the key file cannot be written the app does not crash; it degrades to a per-run key
   and records the reason in `crypto_utils.key_error()` (inspect with
@@ -1534,11 +1615,10 @@ students to find or delete:
 ```text
 Windows : HKCU\Software\YourOrg\ClassManageSystem
 macOS   : ~/Library/Preferences/com.YourOrg.ClassManageSystem.plist
-Linux   : ~/.config/YourOrg/ClassManageSystem.conf
 ```
 
-Using `QSettings` instead of `winreg` keeps one code path for all three platforms and
-avoids `ModuleNotFoundError` on macOS. Write failures are ignored silently and never
+Using `QSettings` instead of `winreg` keeps one code path across Windows/macOS and
+avoids `ModuleNotFoundError`. Write failures are ignored silently and never
 affect the main flow.
 
 ### `points_log.dat` (operation log)
@@ -1598,8 +1678,8 @@ EXE / `.app`, never inside the `.app` bundle). If that directory is not writable
 everything falls back to:
 
 ```text
-Windows        : %APPDATA%\ClassTerminal2411\
-macOS / Linux  : ~/ClassTerminal2411/
+Windows  : %APPDATA%\ClassTerminal2411\
+macOS    : ~/ClassTerminal2411/
 ```
 
 ---
@@ -1668,19 +1748,25 @@ python tools/fairness_burnin.py
 
 ## Platform support
 
-| Capability                                 | Windows                                      | macOS                                                               | Linux               |
-| ------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------- | ------------------- |
-| Drawing / scoring / log                    | ✅                                            | ✅                                                                   | untested            |
-| Sits above full-screen apps                | ✅ `SetWindowPos`                             | ✅ accessory policy + overlay attributes (verified)                  | untested            |
-| Dialogs above full-screen apps             | ✅ `SetWindowPos(HWND_TOPMOST)` (since 2.0.0) | ✅ dialogs raised to level 26 (verified)                             | untested            |
-| Dialog placement with a hidden main window | ✅ centred on the cursor's screen             | ✅ centred on the cursor's screen                                    | untested            |
-| Tray / menu bar icon                       | ✅ colour tray icon                           | ✅ template image; **hidden when the menu bar auto-hides**           | untested            |
-| Light / dark mode                          | ❌ no auto-follow (env var override)          | ✅ follows system                                                    | Unverified          |
-| System-level hidden backup                 | ✅ HKCU registry                              | ✅ `~/Library/Preferences` plist                                     | ✅ `~/.config`       |
-| Ball always on top                         | ✅ `SetWindowPos(HWND_TOPMOST)`               | ✅ level + `CanJoinAllSpaces` / `FullScreenAuxiliary` / `Stationary` | untested            |
-| Dock icon                                  | —                                            | ❌ none (the cost of the accessory policy, see below)                | —                   |
-| Start at login                             | ✅ registry Run key                           | ✅ LaunchAgent                                                       | ❌ (returns failure) |
-| Data location when frozen                  | ✅ next to the EXE                            | ✅ **next to** the `.app` (not inside)                               | —                   |
+> **Windows and macOS only**: this project ships binaries for those two platforms
+> (`.exe` / `.dmg`) only. There is no Linux executable (ELF); Linux support has been
+> shelved indefinitely. The `sys.platform` branches in the source are defensive
+> compatibility guards (so the app does not crash where `winreg` is absent), not a
+> promise of Linux support.
+
+| Capability                                 | Windows                                      | macOS                                                               |
+| ------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------- |
+| Drawing / scoring / log                    | ✅                                            | ✅                                                                   |
+| Sits above full-screen apps                | ✅ `SetWindowPos`                             | ✅ accessory policy + overlay attributes (verified)                  |
+| Dialogs above full-screen apps             | ✅ `SetWindowPos(HWND_TOPMOST)` (since 2.0.0) | ✅ dialogs raised to level 26 (verified)                             |
+| Dialog placement with a hidden main window | ✅ centred on the cursor's screen             | ✅ centred on the cursor's screen                                    |
+| Tray / menu bar icon                       | ✅ colour tray icon                           | ✅ template image; **hidden when the menu bar auto-hides**           |
+| Light / dark mode                          | ❌ no auto-follow (env var override)          | ✅ follows system                                                    |
+| System-level hidden backup                 | ✅ HKCU registry                              | ✅ `~/Library/Preferences` plist                                     |
+| Ball always on top                         | ✅ `SetWindowPos(HWND_TOPMOST)`               | ✅ level + `CanJoinAllSpaces` / `FullScreenAuxiliary` / `Stationary` |
+| Dock icon                                  | —                                            | ❌ none (the cost of the accessory policy, see below)                |
+| Start at login                             | ✅ registry Run key                           | ✅ LaunchAgent                                                       |
+| Data location when frozen                  | ✅ next to the EXE                            | ✅ **next to** the `.app` (not inside)                               |
 
 Conventions: **never `import winreg` directly** (use `try/except ImportError`), wrap all
 platform-specific calls in `try/except` with silent degradation, use PySide6's built-in
@@ -1787,7 +1873,12 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 ├── names.txt                        # sample name list
 ├── LICENSE                          # Apache License 2.0
 ├── NOTICE                           # attribution notice (Apache-2.0)
-├── THIRD-PARTY-NOTICES.md           # third-party licences (Qt, libsodium, ...)
+├── THIRD-PARTY-NOTICES.md           # all third-party components and bundled data licences
+├── vendor/                          # vendored third-party Python packages
+│   └── pypinyin/                    # Chinese polyphone disambiguation (MIT, LICENSE.txt)
+├── resources/                       # bundled read-only data (manual copy into onedir)
+│   ├── data/                        # on-reading/variant/surname/bridge tables + SOURCE.json
+│   └── fonts/                       # Noto Sans CJK JP font + OFL licence
 ├── native/                          # native modules (binaries only; source not in repo)
 │   ├── LICENSE                      # proprietary licence: use with the app, no redistribution
 │   ├── cmd_sign / cmd_verify         # signer / verifier (macOS binaries)
@@ -1816,7 +1907,9 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   ├── integrity.py                 # chain integrity / tamper judgement
 │   ├── guard.py                     # startup safety guard
 │   ├── sntp.py                      # network time check (anti clock rollback)
-│   ├── i18n.py                      # bilingual: tr() / both() / Qt translators
+│   ├── i18n.py                      # trilingual: tr(zh,en,ja) / both() / Qt translators
+│   ├── ja_name.py                   # Japanese 3-line names: readings + semantic judgement
+│   ├── ja_mode.py                   # Japanese name-card toggle (per profile)
 │   ├── atomic.py                    # atomic replace + Windows lock retries
 │   ├── dialogs.py                   # dialog placement: hidden parent, screen centring, defer
 │   ├── win_window.py                # Windows: dialogs pinned topmost (SetWindowPos)
@@ -2161,8 +2254,9 @@ ASCII + CRLF.
 - **Full snapshot restores are out of scope**: replacing `Data/`, `config.dat` *and*
   `~/.cache/classmanage/` together can defeat verification (it requires knowing all three
   locations — deliberate forgery).
-- **Linux is untested**: platform guards prevent crashes, but tray and topmost behaviour
-  have not been verified.
+- **No Linux build**: only Windows/macOS binaries are shipped; there is no ELF
+  executable and Linux support is shelved indefinitely (source-level platform guards
+  only prevent crashes, they do not imply a supported Linux product).
 
 ---
 
@@ -2213,9 +2307,28 @@ engineering and extracting their algorithms or keys are prohibited. See
 
 **About the dependencies:** this project uses **PySide6** (LGPL v3) and **Qt 6**
 (LGPL v3). The Qt part therefore requires **dynamic linking and replaceable Qt
-libraries**, which the directory-style installer satisfies. The other dependencies are
-shiboken6 (LGPL v3), cryptography (Apache-2.0 OR BSD-3-Clause), cffi (MIT-0),
-pycparser (BSD-3-Clause) and libsodium (ISC).
+libraries**, which the directory-style installer satisfies. The other runtime
+dependencies are shiboken6 (LGPL v3), cryptography (Apache-2.0 OR BSD-3-Clause),
+cffi (MIT-0), pycparser (BSD-3-Clause), libsodium (ISC, statically linked into the
+proprietary native module), and vendored **pypinyin 0.55.0** (MIT, under
+`vendor/pypinyin/`, no pip install) for Japanese polyphone disambiguation.
+
+**Bundled data and their licences:**
+
+- **Noto Sans CJK JP font** (`resources/fonts/`, Japanese card glyphs) — SIL Open
+  Font License 1.1, full text in `resources/fonts/OFL-LICENSE.txt`;
+- **Unihan on-reading / variant data** (`resources/data/ja_on.json`, `variant.json`) —
+  Unicode License v3, full text in `resources/data/UNICODE-LICENSE.txt`;
+- **Self-compiled reading tables** (surnames / reading fixes / etymology bridge) —
+  only readings and etymology (linguistic facts, not copyrightable), provenance in
+  `resources/data/SOURCE.json`. A few entries were cross-checked against KANJIDIC2
+  (EDRDG, CC BY-SA 4.0) but only the reading facts were taken — no SA data was copied
+  or bundled.
+
+See [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) for the full list; bundled
+licence texts: `LICENSE` (Apache-2.0), `vendor/pypinyin/LICENSE.txt` (MIT),
+`resources/fonts/OFL-LICENSE.txt` (OFL-1.1),
+`resources/data/UNICODE-LICENSE.txt` (Unicode v3).
 
 **Historical versions:** versions before 3.0.0 (including 2.0.0) were released under
 GPL-3.0; anyone who received those versions may keep using them under GPL-3.0 (licenses

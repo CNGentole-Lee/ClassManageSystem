@@ -75,6 +75,9 @@ a = Analysis(
         (os.path.join(ROOT, "LICENSE"), "."),
         (os.path.join(ROOT, "NOTICE"), "."),
         (os.path.join(ROOT, "THIRD-PARTY-NOTICES.md"), "."),
+        # 随包数据的许可证全文（合规底线：resources 即使漏放，声明也在包里）
+        (os.path.join(ROOT, "resources", "fonts", "OFL-LICENSE.txt"), "."),
+        (os.path.join(ROOT, "resources", "data", "UNICODE-LICENSE.txt"), "."),
         # vendor 的 pypinyin 是动态 import（见 ja_name._get_pinyin），
         # PyInstaller 静态分析看不到，必须显式随包；含词库 JSON 与 MIT 许可证。
         (os.path.join(ROOT, "vendor", "pypinyin"), "vendor/pypinyin"),
