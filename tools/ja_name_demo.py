@@ -50,9 +50,26 @@ def main() -> int:
     assert translate("〇") == ("", "", "〇"), "missing-reading fallback broken"
     print("assert missing-reading -> Chinese-only fallback: PASS")
 
+    # 语义判定：同一个「乐」字在不同词/名里按中文读音判出不同日语读音
+    SEMANTIC = {
+        "音乐": "おんがく",      # yue -> GAKU（音乐词源）
+        "声乐": "せいがく",      # yue -> GAKU
+        "欢乐": "かんらく",      # le  -> RAKU（欢乐词源）
+        "天乐": "てんらく",      # le  -> RAKU
+        "乐天": "らくてん",      # le  -> RAKU
+    }
+    for word, want_kana in SEMANTIC.items():
+        got = translate(word)[1]
+        assert got == want_kana, f"semantic {word}: got {got}, want {want_kana}"
+    print(f"assert {len(SEMANTIC)} semantic polyphone cases: PASS")
+    # 语义判定不能破坏已有正确样本与非桥表字
+    assert translate("凌天乐")[1] == "りょうてんらく"
+    assert translate("重庆")[1] == "ちょうけい"
+    print("assert semantic judgement preserves other names: PASS")
+
     # 姓氏表：100 常见姓的日语定型读音是主力数据源。
     from namepicker.ja_name import _tables, _on_of, _to_kana
-    on, variants, picks, surnames, fixes = _tables()
+    on, variants, picks, surnames, fixes, _bridge = _tables()
     assert surnames, "surname_readings.json not loaded"
     for ch, want in surnames.items():
         assert _on_of(ch) == want, f"surname {ch}: got {_on_of(ch)}, want {want}"

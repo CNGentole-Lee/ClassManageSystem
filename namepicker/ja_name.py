@@ -3,25 +3,33 @@
 老师的翻译法写进程序；汉字音读表不自建，构建期 pull 随包发。
 输出三行：罗马音(小) / 假名(正常字号) / 中文原名(略小)，例见 README-ja-mode.md。
 
-翻译法（就是老师那套，逐字、无词典、无 AI）：
+翻译法（老师的逐字音读规则 + 多音字语义判定）：
 
     1. 简繁 / 日体新旧归一：乐 -> 樂，楽 -> 樂
     2. 逐字取音读（音読み），不取训读：凌 RYOU、天 TEN、樂 RAKU
-    3. 假名行：大写赫本式串按五十音规则回转平假名，整名直接拼
-    4. 罗马音行：首字为姓、其余为名；长音双写（RYOU -> Ryoo，不用 macron）
+    3. 多音字语义判定：把整名喂给 pypinyin 定中文读音，再经词源桥表选
+       对应日语音读——"音乐"读 GAKU（音乐词源）、"欢乐"读 RAKU（欢乐词源）。
+       同一个字在不同名字里可判出不同读音，这才是准确率的核心。
+    4. 假名行：大写赫本式串按五十音规则回转平假名，整名直接拼
+    5. 罗马音行：首字为姓、其余为名；长音双写（RYOU -> Ryoo，不用 macron）
        段内首字母大写，段间空格；SHUN+NEN 拼出 Shunnen
-    5. 中文行：原名
+    6. 中文行：原名
 
-数据源（优先级从高到低）：
+读音数据源（单字结论，优先级从高到低）：
   * teacher_picks.json —— 老师亲自确认的多音字；
-  * surname_readings.json —— 100 常见姓氏的日语定型读音（汉音优先），
-    这是主力数据源，覆盖各班级的常见姓；
+  * surname_readings.json —— 100 常见姓氏的日语定型读音（汉音优先）；
   * name_reading_fixes.json —— 从 KANJIDIC2 交叉验证的少数人名用字修正；
   * ja_on.json —— Unicode Unihan kJapaneseOn（Unicode License v3），
     一万多字的兜底，由 tools/pull_ja_data.py 生成。
 
-后三者的读音结论都只是语言事实（读音对应关系不受著作权保护），未复制
-任何第三方数据表，来源与许可见 resources/data/SOURCE.json。
+语义判定数据源：
+  * reading_bridge.json —— 高频多音字"中文读音 -> 日语音读"的词源桥表，
+    只收录"中文异读对应日语异读"的字（乐等）；日语同音的多音字不收录。
+  * pypinyin（MIT）—— 2.5MB 中文短语词库做多音消歧，纯离线、惰性加载，
+    环境没装时优雅降级为单字结论（见 _semantic_on）。
+
+读音结论与桥表都只是语言事实（不受著作权保护），未复制第三方数据表，
+来源与许可见 resources/data/SOURCE.json。
 教室里零联网、零输入法、零老师工作量：老师只输中文名单，三行是渲染时派生。
 没查到音读的名字回退中文单行。
 
@@ -129,10 +137,10 @@ def _data_dir() -> Path | None:
 
 
 @lru_cache(maxsize=1)
-def _tables() -> tuple[dict, dict, dict, dict, dict]:
+def _tables() -> tuple[dict, dict, dict, dict, dict, dict]:
     d = _data_dir()
     if d is None:
-        return {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}
     def load(name: str) -> dict:
         try:
             return json.loads((d / name).read_text(encoding="utf-8"))
@@ -140,7 +148,73 @@ def _tables() -> tuple[dict, dict, dict, dict, dict]:
             return {}
     return (load("ja_on.json"), load("variant.json"),
             load("teacher_picks.json"), load("surname_readings.json"),
-            load("name_reading_fixes.json"))
+            load("name_reading_fixes.json"), load("reading_bridge.json"))
+
+
+# pypinyin 惰性加载：它带 2.5MB 词库，只在日语三行名真正用到、且名单里
+# 有桥表多音字时才加载，不拖慢普通（非日语）启动。环境没装也能降级运行。
+_pinyin = None
+_pinyin_tried = False
+
+
+def _get_pinyin():
+    global _pinyin, _pinyin_tried
+    if _pinyin_tried:
+        return _pinyin
+    _pinyin_tried = True
+    try:
+        from pypinyin import pinyin as _py, Style
+        _pinyin = (_py, Style)
+    except ImportError:
+        _pinyin = None
+    return _pinyin
+
+
+@lru_cache(maxsize=4096)
+def _name_pinyin(name_zh: str) -> tuple[str, ...]:
+    """整名的中文读音（每个字一个拼音），供多音字语义判定用。
+
+    用整名而非单字喂给 pypinyin，才能命中 phrases_dict 的词的消歧
+    （音乐→yinyue、欢乐→huanle）。4096 条缓存覆盖整个名单。
+    """
+    got = _get_pinyin()
+    if got is None:
+        return ()
+    pinyin_fn, Style = got
+    try:
+        rows = pinyin_fn(name_zh, style=Style.NORMAL, heteronym=False)
+        return tuple(r[0] for r in rows if r)
+    except Exception:
+        return ()
+
+
+def _semantic_on(ch: str, name_zh: str, fallback: str) -> str:
+    """多音字语义判定：按整名里该字的中文读音，查词源桥表选日语音读。
+
+    只在桥表收录该字、pypinyin 给出读音、且映射存在于 Unihan 候选时生效；
+    任何一步不满足就用 fallback（原有姓氏表/修正表/Unihan 首位结论）。
+    同一个字在不同名字里可判出不同读音——这正是语义判定的价值。
+    """
+    on, variants, _, _, _, bridge = _tables()   # 一次解包，别重复调用
+    entry = bridge.get(ch)
+    if not isinstance(entry, dict) or "map" not in entry:
+        return fallback
+    pys = _name_pinyin(name_zh)
+    if len(pys) != len(name_zh):
+        return fallback
+    # 该字在整名里的位置（可能有重复字，取第一个匹配的桥表字）
+    idx = next((i for i, c in enumerate(name_zh) if c == ch), -1)
+    if idx < 0:
+        return fallback
+    hit = entry["map"].get(pys[idx])
+    if not hit:
+        return fallback
+    on_val = hit["on"] if isinstance(hit, dict) else str(hit)
+    # 桥表目标必须在 Unihan 候选里（防御数据错误）
+    for c in [ch] + list(variants.get(ch, [])):
+        if on_val in on.get(c, []):
+            return on_val
+    return fallback
 
 
 def _on_of(ch: str) -> str:
@@ -157,7 +231,7 @@ def _on_of(ch: str) -> str:
     picks/fixes 是"从候选里挑一个"，所以必须 in vals 才生效（防上游换数据
     后钉无效读音）；姓氏表是独立权威源，直接用。
     """
-    on, variants, picks, surnames, fixes = _tables()
+    on, variants, picks, surnames, fixes, _bridge = _tables()
     if not on:
         return ""
     chain = [ch] + list(variants.get(ch, []))
@@ -186,7 +260,11 @@ def translate(name_zh: str) -> tuple[str, str, str]:
 
     查不到任何音读时回退中文单行，不弹窗、不补字段、不猜。
     """
-    ons = [_on_of(c) for c in name_zh]
+    ons = []
+    for ch in name_zh:
+        base = _on_of(ch)                       # 姓氏表/修正表/Unihan 首位
+        # 多音字语义判定：用整名上下文覆盖单字结论（如"音乐"的乐=GAKU）
+        ons.append(_semantic_on(ch, name_zh, base) if base else base)
     if not any(ons):
         return "", "", name_zh
     # 假名行：整名直接拼
@@ -205,7 +283,8 @@ def resolve(name_zh: str) -> tuple[str, str, str]:
 
 
 def reload_picks() -> None:
-    """老师改了 teacher_picks.json 后热重载（无需重启）。"""
+    """老师改了数据文件后热重载（无需重启）。清表缓存即可，
+    拼音结果缓存按名字键、内容不变，不必清。"""
     _tables.cache_clear()
 
 

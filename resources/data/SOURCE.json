@@ -15,6 +15,17 @@
     "source": "常见中国姓氏日语读音对照（公开资料整理）",
     "source_url": "https://m.renrendoc.com/d-16149357.html"
   },
+  "reading_bridge": {
+    "file": "reading_bridge.json",
+    "note": "多音字语义判定桥表：中文读音 -> 日语音读（词源对齐，如乐 yue=GAKU 音乐词源 / le=RAKU 欢乐词源）。只收录中文异读对应日语异读的字。读音与词源对应关系属语言事实，不受著作权保护。",
+    "source": "Unihan 音读 + 中古词源（切韵反切）交叉核对",
+    "pinyin_disambiguation": {
+      "library": "pypinyin",
+      "version": "0.55.0",
+      "license": "MIT",
+      "role": "中文多音消歧（phrases_dict 短语词库），纯离线、惰性加载"
+    }
+  },
   "sources": {
     "kJapaneseOn": {
       "url": "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/kJapaneseOn.json",

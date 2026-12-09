@@ -14,8 +14,8 @@
 数据遵循 Unicode License v3，见生成的 UNICODE-LICENSE.txt。
 teacher_picks.json 是老师已确认的少数多音字读法，脚本不覆盖已存在的文件。
 name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的 3 条读音结论（只取事实，
-不含其数据），surname_readings.json 是 100 常见姓氏的日语定型读音。
-这些人工整理的文件脚本都不覆盖。
+不含其数据），surname_readings.json 是 100 常见姓氏的日语定型读音，
+reading_bridge.json 是多音字词源桥表。这些人工整理的文件脚本都不覆盖。
 """
 
 from __future__ import annotations
@@ -124,9 +124,10 @@ def main() -> int:
         )
         print("name_reading_fixes.json: created")
 
-    # surname_readings.json 是人工整理的 100 姓表，脚本只确保在，不覆盖
-    if not (OUT / "surname_readings.json").exists():
-        print("WARN: surname_readings.json missing; surname readings unavailable")
+    # 人工整理的表：脚本只提醒，不覆盖
+    for curated in ("surname_readings.json", "reading_bridge.json"):
+        if not (OUT / curated).exists():
+            print(f"WARN: {curated} missing; corresponding readings unavailable")
 
     source_doc = json.loads((OUT / "SOURCE.json").read_text(encoding="utf-8")) \
         if (OUT / "SOURCE.json").exists() else {}

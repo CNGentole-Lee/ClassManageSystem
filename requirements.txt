@@ -1,2 +1,3 @@
 PySide6
 cryptography
+pypinyin>=0.53,<1.0   # 中文多音字消歧（MIT，离线）；日语三行名的语义判定
