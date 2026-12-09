@@ -5,6 +5,7 @@
 """
 
 import random
+import time
 from PySide6.QtCore import (
     Qt, QTimer, QPropertyAnimation, QEasingCurve, QRectF,
 )
@@ -33,7 +34,15 @@ class DrawResultPopup(QWidget):
 
     ROLL_DURATION_MS = 1800       # 名字轮换的总时长
     ROLL_INTERVAL_MS = 60         # 轮换期间名字切换的间隔
-    AUTO_CLOSE_MS = 5000          # 揭晓后自动关闭的延时
+    COUNTDOWN_INTERVAL_MS = 250   # 倒计时刷新间隔（够顺滑，又不费 CPU）
+
+    # 揭晓后停留时长按抽数分档：念 1~2 个名字几秒够，3~6 个要记一下，
+    # 7 个以上老师要点名+安排，给足一分钟。写死常量，不做设置项。
+    AUTO_CLOSE_TIERS = (
+        (2, 5_000),               # 1~2 人
+        (6, 20_000),              # 3~6 人
+        (float("inf"), 60_000),   # 7 人以上
+    )
 
     CELL_WIDTH = 104
     CELL_HEIGHT = 58
@@ -56,7 +65,10 @@ class DrawResultPopup(QWidget):
         self._roll_timer: QTimer | None = None
         self._roll_count = 0
         self._auto_close_timer: QTimer | None = None
-
+        self._countdown_timer: QTimer | None = None
+        self._close_at = 0.0        # 揭晓时刻 + 停留秒数（time.monotonic）
+        self._auto_close_ms = 0     # 本次实际采用的停留时长
+        self._last_cd_sec = -1      # 上次显示的秒数（脏标记：秒没变就不重绘）
         # 每次抽取重新计算的布局，在 show_results() 里赋值。
         self._columns = 1
         self._font_size = 40
@@ -84,22 +96,45 @@ class DrawResultPopup(QWidget):
 
         self._close_btn = QPushButton("✕")
         self._close_btn.setFixedSize(30, 30)
+        # 老师站在教室后排也要一眼看见：常驻半透明白圈 + 白叉，
+        # 悬停/按压转红。原来 transparent + 灰 #ccc 在深色弹窗上几乎隐形。
+        self._close_btn.setToolTip(
+            tr("关闭结果弹窗", "Close the result popup", "結果ポップアップを閉じる")
+        )
         self._close_btn.setStyleSheet("""
             QPushButton {
-                background: transparent;
-                color: #ccc;
-                border: none;
-                font-size: 16px;
+                background: rgba(255, 255, 255, 38);
+                color: #ffffff;
+                border: 1px solid rgba(255, 255, 255, 105);
+                border-radius: 15px;
+                font-size: 17px;
                 font-weight: bold;
             }
             QPushButton:hover {
-                color: #fff;
-                background: rgba(255, 80, 80, 180);
-                border-radius: 4px;
+                background: rgba(232, 72, 72, 225);
+                border-color: rgba(255, 145, 145, 255);
+                color: #ffffff;
+            }
+            QPushButton:pressed {
+                background: rgba(198, 48, 48, 255);
+                border-color: rgba(255, 120, 120, 255);
             }
         """)
         self._close_btn.clicked.connect(self._on_close)
         top_bar.addWidget(self._close_btn)
+
+        # --- 自动关闭倒计时（揭晓后才显示）---
+        self._countdown = QLabel("")
+        self._countdown.setAlignment(Qt.AlignCenter)
+        self._countdown.setStyleSheet("""
+            QLabel {
+                color: rgba(190, 200, 215, 200);
+                font-family: "%s";
+                font-size: 12px;
+                background: transparent;
+            }
+        """ % theme.font_family())
+        self._countdown.hide()
 
         # --- 副标题 ---
         self._subtitle = QLabel(tr("🎉 恭喜!", "🎉 Congratulations!", "🎉 おめでとうございます！"))
@@ -129,6 +164,7 @@ class DrawResultPopup(QWidget):
         main_layout.setContentsMargins(20, 8, 20, 12)
         main_layout.setSpacing(4)
         main_layout.addLayout(top_bar)
+        main_layout.addWidget(self._countdown)
         main_layout.addStretch()
         main_layout.addWidget(self._subtitle)
         main_layout.addSpacing(6)
@@ -153,6 +189,11 @@ class DrawResultPopup(QWidget):
             return
 
         self._stop_timers()
+        # 复用弹窗：新一轮抽取要把上一轮的倒计时清掉，滚动期间不显示
+        self._countdown_timer = None
+        self._countdown.hide()
+        self._countdown.setText("")
+        self._last_cd_sec = -1
 
         columns, font_size = self._grid_shape(len(self._result_names))
         self._columns = columns
@@ -355,15 +396,50 @@ class DrawResultPopup(QWidget):
         self._subtitle.setText(tr("🎉 恭喜!", "🎉 Congratulations!", "🎉 おめでとうございます！"))
         self._subtitle.setStyleSheet(self.SUBTITLE_QSS % theme.font_family())
 
-        # Auto-close after 5 seconds
+        # 揭晓后按人数停留：1~2 人 5s / 3~6 人 20s / 7+ 60s。
+        self._auto_close_ms = self._auto_close_ms_for(len(self._result_names))
         self._auto_close_timer = QTimer(self)
         self._auto_close_timer.setSingleShot(True)
         self._auto_close_timer.timeout.connect(self._fade_out)
-        self._auto_close_timer.start(self.AUTO_CLOSE_MS)
+        self._auto_close_timer.start(self._auto_close_ms)
+
+        # 倒计时：用 monotonic 时钟算剩余，不受定时器抖动影响
+        self._close_at = time.monotonic() + self._auto_close_ms / 1000.0
+        self._update_countdown()
+        self._countdown.show()
+        self._countdown_timer = QTimer(self)
+        self._countdown_timer.timeout.connect(self._update_countdown)
+        self._countdown_timer.start(self.COUNTDOWN_INTERVAL_MS)
+
+    @classmethod
+    def _auto_close_ms_for(cls, count: int) -> int:
+        """按揭晓人数选停留时长（档位取自 AUTO_CLOSE_TIERS）。"""
+        for upper, ms in cls.AUTO_CLOSE_TIERS:
+            if count <= upper:
+                return ms
+        return cls.AUTO_CLOSE_TIERS[-1][1]
+
+    def _update_countdown(self) -> None:
+        """刷新「剩余 N 秒」；到点或已关闭就清空。"""
+        remaining = self._close_at - time.monotonic()
+        if remaining <= 0:
+            self._countdown.setText("")
+            return
+        secs = max(1, int(remaining + 0.999))   # 向上取整，避免一上来就显示 59
+        if secs == self._last_cd_sec:
+            return                              # 这一秒已经刷过，跳过
+        self._last_cd_sec = secs
+        self._countdown.setText(tr(
+            "将在 {n} 秒后自动关闭 · 点 ✕ 可立即关闭",
+            "Auto-closes in {n}s · click ✕ to close now",
+            "あと {n} 秒で自動的に閉じます · ✕ ですぐ閉じられます",
+            n=secs,
+        ))
 
     def _fade_out(self) -> None:
         """Fade out and close."""
         self._stop_timers()
+        self._countdown.setText("")
         fade_out = QPropertyAnimation(self, b"windowOpacity", self)
         fade_out.setDuration(400)
         fade_out.setStartValue(self.windowOpacity())
@@ -383,14 +459,17 @@ class DrawResultPopup(QWidget):
 
     def _on_close(self) -> None:
         self._stop_timers()
+        self._countdown.hide()
+        self._countdown.setText("")
         self.hide()
 
     def _stop_timers(self) -> None:
-        for t in (self._roll_timer, self._auto_close_timer):
+        for t in (self._roll_timer, self._auto_close_timer, self._countdown_timer):
             if t is not None:
                 t.stop()
         self._roll_timer = None
         self._auto_close_timer = None
+        self._countdown_timer = None
 
     # --- Painting ---
 
