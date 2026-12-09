@@ -22,15 +22,22 @@ import os
 from typing import NamedTuple
 
 #: 支持的语言代码 → 语言菜单里显示的名字
-SUPPORTED = {"zh": "中文", "en": "English"}
+#: ja（日本語）是完整界面语言；日志/协议/二进制错误串仍固定中英，不走 tr 的第三参。
+SUPPORTED = {"zh": "中文", "en": "English", "ja": "日本語"}
 DEFAULT = "zh"
 
 _lang = DEFAULT
 
 
 def normalize(lang: str | None) -> str:
-    """把各种写法（zh/en/zh_CN/en_US/Chinese…）归一到 "zh" / "en"。"""
-    code = (lang or "").strip().lower()
+    """把各种写法归一到 "zh" / "en" / "ja"。
+
+    ja 要排在 en 之前判断：日语代码是 ja / ja_JP / japanese，
+    而 "Japanese" 里不含 "en"，但 "ja" 前缀必须先截住，避免落回 zh。
+    """
+    code = (lang or "").strip().lower().replace("-", "_")
+    if code.startswith("ja") or code in ("japanese", "日本語"):
+        return "ja"
     if code.startswith("en"):
         return "en"
     return "zh"
@@ -51,9 +58,21 @@ def is_zh() -> bool:
     return _lang == "zh"
 
 
-def tr(zh: str, en: str | None = None, **kwargs) -> str:
-    """按当前语言返回文案；`en` 缺省时回退中文。"""
-    text = en if (_lang == "en" and en is not None) else zh
+def tr(zh: str, en: str | None = None, ja: str | None = None, **kwargs) -> str:
+    """按当前语言返回文案。
+
+    优先级：当前语言有对应文本就用它；否则回退英文；再回退中文。
+    `ja` 缺省时日语回退到 `en`（所以存量 `tr(zh,en)` 调用无需立刻改也能工作）。
+
+    日志 / 协议 / C++ 错误串请继续用 :func:`both` 或固定英文，不要塞进这里——
+    那些内容要长期留存、跨版本可比对，不随界面语言漂移。
+    """
+    if _lang == "ja":
+        text = ja if ja is not None else (en if en is not None else zh)
+    elif _lang == "en":
+        text = en if en is not None else zh
+    else:
+        text = zh
     return text.format(**kwargs) if kwargs else text
 
 

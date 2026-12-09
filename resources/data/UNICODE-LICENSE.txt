@@ -1,0 +1,4 @@
+Data derived from the Unicode Unihan Database (12.1.0).
+© 1991-2019 Unicode, Inc.  Distributed under the Unicode License v3.
+https://www.unicode.org/license.txt
+Upstream JSON mirror: https://github.com/dahlia/unihan-json

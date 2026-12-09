@@ -1,0 +1,88 @@
+"""tools/ja_name_demo.py —— 日语三行卡 offscreen 自测 + 出图。
+
+跑法（教室机不需要装任何东西，这里只是 CI/开发环境）::
+
+    QT_QPA_PLATFORM=offscreen python tools/ja_name_demo.py
+
+断言：
+  * 凌天乐 / 李俊燃 由「翻译法 + pull 数据」复现老师给的三行，不是查硬编码表；
+  * 程序里不出现任何中文人名（全量表在 resources/data/ja_on.json）；
+  * 字号恒 roma < zh < ja；未收录名字回退中文单行。
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
+
+from namepicker.ja_name import JaNameCard, jp_family, translate
+
+OUT = Path("/data/workspace/ja_name_preview.png")
+EXPECT = {
+    "凌天乐": ("Ryoo Tenraku", "りょうてんらく", "凌天乐"),
+    "李俊燃": ("Ri Shunnen", "りしゅんねん", "李俊燃"),
+}
+DEMO: list[tuple[str, int]] = [
+    ("凌天乐", 40), ("李俊燃", 40), ("凌天乐", 26),
+    ("张三", 40),   # 全量表：普通中文名也自动出三行，零老师工作量
+    ("〇", 40),     # 真·查不到音读 -> 回退中文单行
+]
+
+
+def main() -> int:
+    # 翻译法在程序里，名字表不在程序里
+    src = (ROOT / "namepicker" / "ja_name.py").read_text(encoding="utf-8")
+    for name in EXPECT:
+        assert name not in src, f"名字被硬编码进程序了: {name}"
+    print("assert 0 hardcoded names in ja_name.py: PASS")
+
+    for name, want in EXPECT.items():
+        got = translate(name)
+        print(f"rule: {name} -> {got}")
+        assert got == want, f"{name}: got {got}, want {want}"
+    print("assert teacher examples reproduced by rule: PASS")
+    assert translate("〇") == ("", "", "〇"), "missing-reading fallback broken"
+    print("assert missing-reading -> Chinese-only fallback: PASS")
+
+    app = QApplication([])
+    root = QWidget()
+    root.setFixedSize(680, 540)
+    root.setStyleSheet("QWidget{background:#191923;}")
+    lay = QVBoxLayout(root)
+    lay.setContentsMargins(24, 14, 24, 14)
+    lay.setSpacing(4)
+    title = QLabel("日本語モード / 三行名前カード")
+    title.setAlignment(Qt.AlignCenter)
+    title.setStyleSheet(
+        'QLabel{color:#FFD700;font-family:"DejaVu Sans";font-size:16px;}'
+    )
+    lay.addWidget(title)
+
+    for name, base in DEMO:
+        card = JaNameCard(name, base)
+        card.setFixedHeight(round(base * 2.4))
+        lay.addWidget(card)
+        roma, ja, zh = translate(name)
+        r, z, j = card.sizes()
+        ok = (not roma) or (r < z < j)
+        print(f"{name} base={base} -> "
+              f"roma={roma or '(none)'} | ja={ja or '(none)'} | zh={zh}")
+        print(f"    sizes roma={r} zh={z} ja={j}  "
+              f"assert roma<zh<ja: {'PASS' if ok else 'FAIL'}")
+        assert ok
+    print("jp font family:", jp_family())
+    root.show()
+    app.processEvents()
+    root.grab().save(str(OUT))
+    print("saved:", OUT)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

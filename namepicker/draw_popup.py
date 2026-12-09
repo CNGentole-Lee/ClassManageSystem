@@ -21,6 +21,8 @@ from . import theme
 from .i18n import tr
 from .widgets import ElidedLabel
 from .config_store import app_name
+from .ja_mode import enabled as _ja_enabled
+from .ja_name import JaNameCard
 
 
 class DrawResultPopup(QWidget):
@@ -100,7 +102,7 @@ class DrawResultPopup(QWidget):
         top_bar.addWidget(self._close_btn)
 
         # --- 副标题 ---
-        self._subtitle = QLabel(tr("🎉 恭喜!", "🎉 Congratulations!"))
+        self._subtitle = QLabel(tr("🎉 恭喜!", "🎉 Congratulations!", "🎉 おめでとうございます！"))
         self._subtitle.setAlignment(Qt.AlignCenter)
         self._subtitle.setStyleSheet(self.SUBTITLE_QSS % theme.font_family())
 
@@ -180,7 +182,7 @@ class DrawResultPopup(QWidget):
 
         # Start rolling
         self._roll_count = 0
-        self._subtitle.setText(tr("🎉 抽签中...", "🎉 Drawing..."))
+        self._subtitle.setText(tr("🎉 抽签中...", "🎉 Drawing...", "🎉 抽選中..."))
         self._subtitle.setStyleSheet(self.SUBTITLE_QSS % theme.font_family())
         for label in self._name_labels:
             self._style_rolling(label)
@@ -230,6 +232,21 @@ class DrawResultPopup(QWidget):
         widest = max((fm.horizontalAdvance(n) for n in pool), default=0)
         width = max(self.CELL_WIDTH, widest + 28)
         height = max(self.CELL_HEIGHT, fm.height() + 16)
+        if _ja_enabled():
+            # 三行：roma(0.45x) + ja(1.0x bold) + zh(0.7x)。
+            # 1) 高度：2.15x 是理论值，bold 假名行实际字形更高，留到 2.4x；
+            # 2) 宽度：假名行字号是中文行的 1.43 倍，长名（りょうてんらく这种）
+            #    会横向溢出——按翻译后的假名串重新量一次宽度，取最大者。
+            from .ja_name import translate as _ja_translate, jp_family as _jp_family
+            ja_font = theme.font(font_size, bold=True)
+            ja_font.setFamily(_jp_family())
+            ja_fm = QFontMetrics(ja_font)
+            for name in pool:
+                _roma, kana, _zh = _ja_translate(name)
+                if kana:
+                    widest = max(widest, ja_fm.horizontalAdvance(kana))
+            width = max(self.CELL_WIDTH, widest + 28)
+            height = max(height, round(font_size * 2.4) + 16)
         return width, height
 
     def _build_name_labels(self, count: int) -> None:
@@ -242,7 +259,11 @@ class DrawResultPopup(QWidget):
         self._name_labels = []
 
         for index in range(count):
-            label = ElidedLabel(tr("抽", "?"))
+            if _ja_enabled():
+                label = JaNameCard(tr("抽", "?", "抽"), self._font_size)
+                label.set_rolling(tr("抽", "?", "抽"))
+            else:
+                label = ElidedLabel(tr("抽", "?", "抽"))
             label.setFixedSize(self._cell_width, self._cell_height)
             label.setProperty("base_font_size", self._font_size)
             self._grid.addWidget(
@@ -269,6 +290,8 @@ class DrawResultPopup(QWidget):
         self.move(x, y)
 
     def _style_rolling(self, label: QLabel) -> None:
+        if isinstance(label, JaNameCard):
+            return  # 三行卡自带样式，别用单行的 QSS 覆盖
         size = label.property("base_font_size") or 36
         label.setStyleSheet(f"""
             QLabel {{
@@ -281,6 +304,8 @@ class DrawResultPopup(QWidget):
         """)
 
     def _style_final(self, label: QLabel) -> None:
+        if isinstance(label, JaNameCard):
+            return
         size = (label.property("base_font_size") or 36) + 2
         label.setStyleSheet(f"""
             QLabel {{
@@ -310,7 +335,10 @@ class DrawResultPopup(QWidget):
             sample_size = min(len(self._name_labels), len(self._all_names))
             sample = random.sample(self._all_names, sample_size)
             for label, name in zip(self._name_labels, sample):
-                label.setText(name)
+                if isinstance(label, JaNameCard):
+                    label.set_rolling(name)
+                else:
+                    label.setText(name)
 
     def _reveal_result(self) -> None:
         """Brief pause with the last random names, then reveal."""
@@ -318,10 +346,13 @@ class DrawResultPopup(QWidget):
 
     def _show_final(self) -> None:
         for label, name in zip(self._name_labels, self._result_names):
-            label.setText(name)
-            self._style_final(label)
+            if isinstance(label, JaNameCard):
+                label.set_name(name)
+            else:
+                label.setText(name)
+                self._style_final(label)
 
-        self._subtitle.setText(tr("🎉 恭喜!", "🎉 Congratulations!"))
+        self._subtitle.setText(tr("🎉 恭喜!", "🎉 Congratulations!", "🎉 おめでとうございます！"))
         self._subtitle.setStyleSheet(self.SUBTITLE_QSS % theme.font_family())
 
         # Auto-close after 5 seconds

@@ -325,14 +325,14 @@ def tray_icon():
             # 模板图：纯黑 + alpha，系统自动反色
             p.setPen(QColor(0, 0, 0, 255))
             p.setFont(font(int(size * 0.80), bold=True))
-            p.drawText(pm.rect(), Qt.AlignCenter, tr("抽", "P"))
+            p.drawText(pm.rect(), Qt.AlignCenter, tr("抽", "P", "抽"))
         else:
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(70, 130, 180, 255))
             p.drawEllipse(0, 0, size, size)
             p.setPen(QColor(255, 255, 255))
             p.setFont(font(int(size * 0.62), bold=True))
-            p.drawText(pm.rect(), Qt.AlignCenter, tr("抽", "P"))
+            p.drawText(pm.rect(), Qt.AlignCenter, tr("抽", "P", "抽"))
         p.end()
         icon.addPixmap(pm)
 

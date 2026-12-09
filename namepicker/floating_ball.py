@@ -92,6 +92,7 @@ class FloatingBall(QWidget):
     multi_draw_requested = Signal(int)  # 右键 → 连抽 N 人
     profile_selected = Signal(int)      # 右键 → 切换预设（0 = 不分组）
     profiles_requested = Signal()       # 右键 → 管理预设…
+    ja_mode_toggled = Signal(bool)      # 右键 → 日语三行名开关
     # 托盘被系统隐藏时（macOS 菜单栏自动隐藏 / 没有 Dock 图标），
     # 这些动作由悬浮球右键菜单兜底，保证功能不丢。
     wipe_requested = Signal()           # 右键 → 彻底重置
@@ -268,16 +269,16 @@ class FloatingBall(QWidget):
         menu.setStyleSheet(self.menu_stylesheet())
 
         # 连抽 —— 悬停后竖排展开 2~10 人（左键双击本来就能抽一个，不重复放）
-        multi_menu = menu.addMenu(tr("连抽", "Multi-draw"))
+        multi_menu = menu.addMenu(tr("连抽", "Multi-draw", "連続抽選"))
         multi_menu.setStyleSheet(self.menu_stylesheet())
         for count in self.MULTI_DRAW_CHOICES:
-            action = QAction(tr("{n} 人", "{n} names", n=count), self)
+            action = QAction(tr("{n} 人", "{n} names", "{n} 名", n=count), self)
             action.triggered.connect(
                 lambda _checked=False, n=count: self.multi_draw_requested.emit(n)
             )
             multi_menu.addAction(action)
 
-        points_action = QAction(tr("积分管理", "Points"), self)
+        points_action = QAction(tr("积分管理", "Points", "ポイント管理"), self)
         points_action.triggered.connect(self.points_panel_requested.emit)
         menu.addAction(points_action)
 
@@ -285,13 +286,13 @@ class FloatingBall(QWidget):
         # 「管理预设…」**无条件**出现 —— 没有预设时它就是新建第一个的入口，
         # 藏进 if profiles 里会让第一次使用的人永远找不到。
         menu.addSeparator()
-        profile_menu = menu.addMenu(tr("预设", "Profiles"))
+        profile_menu = menu.addMenu(tr("预设", "Profiles", "プリセット"))
         profile_menu.setStyleSheet(self.menu_stylesheet())
         for profile in profiles or []:
             label = profile.get("name") or ""
             groups = int(profile.get("group_count", 0) or 0)
             if groups > 0:
-                label = tr("{name}（{n} 组）", "{name} ({n} groups)",
+                label = tr("{name}（{n} 组）", "{name} ({n} groups)", "{name}（{n} グループ）",
                            name=label, n=groups)
             action = QAction(label, self)
             action.setCheckable(True)
@@ -305,23 +306,36 @@ class FloatingBall(QWidget):
         if profiles:
             profile_menu.addSeparator()
             if active_profile:
-                none_action = QAction(tr("本次不分班", "No groups this lesson"), self)
+                none_action = QAction(tr("本次不分班", "No groups this lesson", "今回はグループ分けなし"), self)
                 none_action.triggered.connect(
                     lambda _checked=False: self.profile_selected.emit(0))
                 profile_menu.addAction(none_action)
         else:
-            hint = QAction(tr("（还没有预设）", "(no profiles yet)"), self)
+            hint = QAction(tr("（还没有预设）", "(no profiles yet)", "（プリセットがありません）"), self)
             hint.setEnabled(False)
             profile_menu.addAction(hint)
             profile_menu.addSeparator()
 
-        manage_action = QAction(tr("管理预设…", "Manage profiles…"), self)
+        manage_action = QAction(tr("管理预设…", "Manage profiles…", "プリセットを管理…"), self)
         manage_action.triggered.connect(self.profiles_requested.emit)
         profile_menu.addAction(manage_action)
 
         menu.addSeparator()
 
-        open_action = QAction(tr("打开管理面板", "Open panel"), self)
+        # 日语三行名：渲染层开关，不进事件链，切了立刻生效不用重启。
+        # 勾选状态取当前实际值（预设联动可能已自动打开），老师点一下就固定成
+        # 自己的选择。
+        from . import ja_mode as _ja
+        ja_action = QAction(tr("日语三行名", "Japanese 3-line names", "日本語三行名"), self)
+        ja_action.setCheckable(True)
+        ja_action.setChecked(_ja.enabled())
+        # QAction.triggered 对可勾选项会传 checked；直接 connect 到 emit 会
+        # 因为 emit 无参而报 "needs 1 argument(s), 0 given"，所以显式转发。
+        ja_action.triggered.connect(
+            lambda checked=False: self.ja_mode_toggled.emit(bool(checked)))
+        menu.addAction(ja_action)
+
+        open_action = QAction(tr("打开管理面板", "Open panel", "管理パネルを開く"), self)
         open_action.triggered.connect(self.open_panel_requested.emit)
         menu.addAction(open_action)
 
@@ -329,20 +343,20 @@ class FloatingBall(QWidget):
         # 而菜单栏又可能被系统设为自动隐藏，所以在这里再放一份，保证任何情况下
         # 都能抽人 / 重置 / 退出。
         menu.addSeparator()
-        draw_action = QAction(tr("抽取名字", "Draw a name"), self)
+        draw_action = QAction(tr("抽取名字", "Draw a name", "名前を抽選"), self)
         draw_action.triggered.connect(self.ball_clicked.emit)
         menu.addAction(draw_action)
 
-        wipe_action = QAction(tr("彻底重置...", "Full reset..."), self)
+        wipe_action = QAction(tr("彻底重置...", "Full reset...", "完全リセット..."), self)
         wipe_action.triggered.connect(self.wipe_requested.emit)
         menu.addAction(wipe_action)
 
         menu.addSeparator()
-        about_action = QAction(tr("关于", "About"), self)
+        about_action = QAction(tr("关于", "About", "バージョン情報"), self)
         about_action.triggered.connect(self.about_requested.emit)
         menu.addAction(about_action)
         menu.addSeparator()
-        quit_action = QAction(tr("退出", "Quit"), self)
+        quit_action = QAction(tr("退出", "Quit", "終了"), self)
         quit_action.triggered.connect(self.quit_requested.emit)
         menu.addAction(quit_action)
 
@@ -395,6 +409,6 @@ class FloatingBall(QWidget):
         # 始终显示「抽」
         painter.setPen(QColor(255, 255, 255, 240))
         painter.setFont(theme.font(20, bold=True))
-        painter.drawText(self.rect(), Qt.AlignCenter, tr("抽", "P"))
+        painter.drawText(self.rect(), Qt.AlignCenter, tr("抽", "P", "抽"))
 
         painter.end()

@@ -405,8 +405,12 @@ def test_floating_ball():
     menu = ball.build_context_menu()
     texts = [a.text() for a in menu.actions()]
     check("menu contains multi draw / points / profiles / open panel",
-          texts[:6] == ["连抽", "积分管理", "", "预设", "", "打开管理面板"],
+          texts[:6] == ["连抽", "积分管理", "", "预设", "", "日语三行名"]
+          and "打开管理面板" in texts,
           f"actual {texts}")
+    check("Japanese 3-line toggle is a checkable menu item",
+          any(a.isCheckable() and a.text() == "日语三行名" for a in menu.actions()),
+          f"actual {[a.text() for a in menu.actions() if a.isCheckable()]}")
 
     # 预设子菜单：没有预设时也必须有「管理预设…」，否则第一次用的人
     # 永远找不到新建入口
@@ -490,7 +494,11 @@ def test_popup(engine):
 
     QTimer.singleShot(3000, app.quit)
     app.exec()
-    shown = [lb.text() for lb in popup._name_labels]
+    # 日语模式下卡片是 JaNameCard（QWidget，没有 .text()），取它的中文行；
+    # 普通模式仍是 ElidedLabel。
+    from namepicker.ja_name import JaNameCard
+    shown = [lb._zh.text() if isinstance(lb, JaNameCard) else lb.text()
+             for lb in popup._name_labels]
     check("all 5 results revealed together when rolling stops", shown == results, f"actual {shown}")
     popup._on_close()
 

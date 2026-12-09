@@ -42,7 +42,7 @@ class ProfileDialog(QDialog):
         self._pending: dict[int, int] = {}      # 下标 -> 组号（未保存的改动）
         self._group_buttons: list[QPushButton] = []
 
-        self.setWindowTitle(tr("预设（分组）", "Profiles (groups)"))
+        self.setWindowTitle(tr("预设（分组）", "Profiles (groups)", "プリセット（グループ）"))
         # 组数最多 24，一行要塞下名字 + 状态 + 组号按钮 + 未分组，
         # 太窄会把「未分组」压成「未分」，所以默认就给足宽度。
         self.setMinimumSize(760, 560)
@@ -58,17 +58,18 @@ class ProfileDialog(QDialog):
         layout.setSpacing(8)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel(tr("预设：", "Profile:")))
+        self._lbl_profile = QLabel(tr("预设：", "Profile:", "プリセット:"))
+        top.addWidget(self._lbl_profile)
         self._combo = QComboBox()
         self._combo.setMinimumWidth(200)
         self._combo.currentIndexChanged.connect(self._on_combo_changed)
         top.addWidget(self._combo, 1)
 
-        self._new_btn = QPushButton(tr("新建", "New"))
+        self._new_btn = QPushButton(tr("新建", "New", "新規作成"))
         self._new_btn.clicked.connect(self._on_new)
         top.addWidget(self._new_btn)
 
-        self._del_btn = QPushButton(tr("删除", "Delete"))
+        self._del_btn = QPushButton(tr("删除", "Delete", "削除"))
         self._del_btn.clicked.connect(self._on_delete)
         top.addWidget(self._del_btn)
         layout.addLayout(top)
@@ -79,34 +80,63 @@ class ProfileDialog(QDialog):
         layout.addWidget(self._name_label)
 
         rule = QHBoxLayout()
-        rule.addWidget(QLabel(tr("组数：", "Groups:")))
+        self._lbl_groups = QLabel(tr("组数：", "Groups:", "グループ数:"))
+        rule.addWidget(self._lbl_groups)
         self._group_spin = QSpinBox()
         # 0 = 这个预设不启用小组制：抽取时完全按个人加权，所有分组按钮禁用
         self._group_spin.setRange(0, MAX_GROUPS)
         self._group_spin.setValue(0)
-        self._group_spin.setSpecialValueText(tr("0（不分组）", "0 (no groups)"))
+        self._group_spin.setSpecialValueText(tr("0（不分组）", "0 (no groups)", "0（グループ分けなし）"))
         self._group_spin.setToolTip(
             tr("0 = 不启用小组制：抽取只看个人次数，分组相关的按钮全部不可用。",
                "0 = grouping off: draws use per-student weights only and all "
-               "grouping controls are disabled."))
+               "grouping controls are disabled.", "0 = グループ制無効: 抽選は個人の回数のみで、グループ関連のボタンはすべて無効です。"))
         self._group_spin.valueChanged.connect(self._on_group_count_changed)
         rule.addWidget(self._group_spin)
 
         # 「均分」不再是一键静默铺平：它只是把初值填进界面，
         # 真正落盘仍然要点下面的「保存」，而且会先弹一次确认。
-        self._split_btn = QPushButton(tr("修改分组人数", "Change grouping"))
+        self._split_btn = QPushButton(tr("修改分组人数", "Change grouping", "グループ人数を変更"))
         self._split_btn.setToolTip(
             tr("按当前人数平均分配到各组（只填入界面，点「保存」才真正生效）",
                "Spread the current names evenly across the groups (fills the form "
-               "only — nothing is saved until you click Save)"))
+               "only — nothing is saved until you click Save)", "現在の人数を各グループに均等割り当て（画面に入力するだけ、「保存」で反映）"))
         self._split_btn.clicked.connect(self._on_split)
         rule.addWidget(self._split_btn)
         rule.addSpacing(12)
         # 人数汇总单独一行放，避免和按钮挤在一起把文字压扁
-        rule.addWidget(QLabel(tr("人数：", "Sizes:")))
+        self._lbl_sizes = QLabel(tr("人数：", "Sizes:", "人数:"))
+        rule.addWidget(self._lbl_sizes)
         self._sizes_label = QLabel("")
         rule.addWidget(self._sizes_label)
         rule.addStretch(1)
+
+        # 每个预设独立语言：选「日本語」时抽取弹窗显示三行名。
+        # 存 Python 侧旁路（profile_lang），不动 C++ 事件链；切预设即时生效。
+        self._lbl_lang = QLabel(tr("语言：", "Language:", "言語:"))
+        rule.addWidget(self._lbl_lang)
+        self._lang_combo = QComboBox()
+        self._lang_combo.addItem(tr("跟随全局", "Follow app", "アプリに従う"), "")
+        self._lang_combo.addItem("中文", "zh")
+        self._lang_combo.addItem("English", "en")
+        self._lang_combo.addItem("日本語", "ja")
+        self._lang_combo.setToolTip(
+            tr("设为「日本語」后，这个预设抽人时显示三行名（罗马音/假名/中文）。",
+               "Set to Japanese to show 3-line names (romaji / kana / Chinese) "
+               "when drawing in this profile.",
+               "「日本語」にすると、このプリセットの抽選で三行名（ローマ字/かな/中国語）を表示します。"))
+        rule.addWidget(self._lang_combo)
+
+        # 每个预设可绑定一份名单（日语课用另一份名单）——切预设自动换名单
+        from . import name_sources as NS
+        self._names_combo = QComboBox()
+        self._names_combo.setMinimumWidth(120)
+        self._names_combo.setToolTip(
+            tr("这个预设用哪份名单；选「不绑定」则用切换前的名单。",
+               "Which list this profile uses; 'None' keeps the current list.",
+               "このプリセットが使う名簿。「バインドなし」なら現在の名簿を維持します。"))
+        self._refresh_names_combo()
+        rule.addWidget(self._names_combo)
         layout.addLayout(rule)
 
         # 操作说明：讲清楚每个按钮做什么、0 组意味着什么
@@ -130,13 +160,39 @@ class ProfileDialog(QDialog):
         layout.addWidget(self._empty_label)
 
         buttons = QDialogButtonBox()
-        self._save_btn = buttons.addButton(tr("保存", "Save"), QDialogButtonBox.AcceptRole)
-        self._close_btn = buttons.addButton(tr("关闭", "Close"), QDialogButtonBox.RejectRole)
+        self._save_btn = buttons.addButton(tr("保存", "Save", "保存"), QDialogButtonBox.AcceptRole)
+        self._close_btn = buttons.addButton(tr("关闭", "Close", "閉じる"), QDialogButtonBox.RejectRole)
         self._save_btn.clicked.connect(self._on_save)
         self._close_btn.clicked.connect(self.reject)
         layout.addWidget(buttons)
 
     # --- 显示 ---
+
+    def retranslate(self) -> None:
+        """语言热切换：刷新本窗口静态文案（打开时由 main.py 调度）。"""
+        self.setWindowTitle(tr("预设（分组）", "Profiles (groups)", "プリセット（グループ）"))
+        self._lbl_profile.setText(tr("预设：", "Profile:", "プリセット:"))
+        self._lbl_groups.setText(tr("组数：", "Groups:", "グループ数:"))
+        self._lbl_sizes.setText(tr("人数：", "Sizes:", "人数:"))
+        self._lbl_lang.setText(tr("语言：", "Language:", "言語:"))
+        self._new_btn.setText(tr("新建", "New", "新規作成"))
+        self._del_btn.setText(tr("删除", "Delete", "削除"))
+        self._split_btn.setText(tr("修改分组人数", "Change grouping", "グループ人数を変更"))
+        self._split_btn.setToolTip(
+            tr("按当前人数平均分配到各组（只填入界面，点「保存」才真正生效）",
+               "Spread the current names evenly across the groups (fills the form only — nothing is saved until you click Save)", "現在の人数を各グループに均等割り当て（画面に入力するだけ、「保存」で反映）"))
+        self._lang_combo.setToolTip(
+            tr("设为「日本語」后，这个预设抽人时显示三行名（罗马音/假名/中文）。",
+               "Set to Japanese to show 3-line names (romaji / kana / Chinese) when drawing in this profile.", "「日本語」にすると、このプリセットの抽選で三行名（ローマ字/かな/中国語）を表示します。"))
+        self._names_combo.setToolTip(
+            tr("这个预设用哪份名单；选「不绑定」则用切换前的名单。",
+               "Which list this profile uses; 'None' keeps the current list.", "このプリセットが使う名簿。「バインドなし」なら現在の名簿を維持します。"))
+        # 下拉里「跟随全局 / 不绑定名单」等首项文案跟着语言变
+        self._lang_combo.setItemText(0, tr("跟随全局", "Follow app", "アプリに従う"))
+        self._names_combo.setItemText(0, tr("不绑定名单", "No list bound", "名簿未バインド"))
+        # 重填名单记忆项（label 本身不含翻译，但保留刷新一致性）
+        self._refresh_names_combo()
+        self._load_current()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -157,13 +213,20 @@ class ProfileDialog(QDialog):
         for profile in self._store.list():
             label = profile["name"]
             if profile["active"]:
-                label = tr("{n}（使用中）", "{n} (in use)", n=label)
+                label = tr("{n}（使用中）", "{n} (in use)", "{n}（使用中）", n=label)
             self._combo.addItem(label, profile["id"])
         if self._current_id and self._combo.findData(self._current_id) < 0:
             self._current_id = 0
         index = self._combo.findData(self._current_id)
         self._combo.setCurrentIndex(index if index >= 0 else 0)
         self._combo.blockSignals(False)
+        # 关键：blockSignals 期间 setCurrentIndex 不会发 currentIndexChanged，
+        # 所以第一次打开窗口时 _current_id 会一直是 0 —— 表现为「选了预设、
+        # 改了语言、点保存却没生效」（_on_save 开头就 return 了）。
+        # 刷新后主动把当前项同步回 _current_id 并加载。
+        if self._combo.count() and not self._current_id:
+            self._current_id = int(self._combo.currentData() or 0)
+            self._load_current()
 
     def _on_combo_changed(self, _index: int) -> None:
         pid = self._combo.currentData()
@@ -171,6 +234,19 @@ class ProfileDialog(QDialog):
             return
         self._current_id = int(pid)
         self._load_current()
+
+    def _refresh_names_combo(self) -> None:
+        """重建预设的名单绑定下拉（来源：已记住的名单）。"""
+        from . import name_sources as NS
+        cur = NS.profile_source(self._current_id) if self._current_id else ""
+        self._names_combo.blockSignals(True)
+        self._names_combo.clear()
+        self._names_combo.addItem(tr("不绑定名单", "No list bound", "名簿未バインド"), "")
+        for src in NS.all_sources():
+            self._names_combo.addItem(src.get("label", ""), src.get("id", ""))
+        idx = self._names_combo.findData(cur)
+        self._names_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        self._names_combo.blockSignals(False)
 
     def _load_current(self) -> None:
         profile = self._store.get(self._current_id) if self._current_id else None
@@ -183,11 +259,21 @@ class ProfileDialog(QDialog):
             # 没有预设时不要给 1 组的错觉，直接停在「0 = 不启用」
             self._group_spin.setValue(0)
         self._name_label.setText(
-            tr("名称：{n}", "Name: {n}", n=profile["name"]) if profile
+            tr("名称：{n}", "Name: {n}", "名前: {n}", n=profile["name"]) if profile
             else tr("还没有预设。点右上角「新建」建一个，再用「修改分组人数」"
                     "把学生分到各组。",
                     "No profiles yet. Click \"New\" at the top right, then use "
-                    "\"Change grouping\" to assign students to groups."))
+                    "\"Change grouping\" to assign students to groups.", "プリセットがありません。右上の「新規作成」で作成し、「グループ人数を変更」で学生を割り当ててください。"))
+        # 预设语言（旁路存储，不进事件链）
+        from . import profile_lang
+        cur_lang = profile_lang.get_lang(self._current_id) if self._current_id else ""
+        idx = self._lang_combo.findData(cur_lang)
+        self._lang_combo.setCurrentIndex(max(0, idx))
+        self._lang_combo.setEnabled(bool(profile))
+        # 名单绑定
+        self._refresh_names_combo()
+        self._names_combo.setEnabled(bool(profile))
+
         self._del_btn.setEnabled(bool(profile))
         self._save_btn.setEnabled(bool(profile))
         self._rebuild_rows()
@@ -208,7 +294,7 @@ class ProfileDialog(QDialog):
         names = list(self._names_supplier())
         self._empty_label.setText(
             "" if names else tr("还没有加载名单。先在主面板导入名单，再回来分组。",
-                                "No names loaded yet. Import a name list first."))
+                                "No names loaded yet. Import a name list first.", "名簿が読み込まれていません。先にメインパネルで名簿をインポートしてから割り当ててください。"))
         self._split_btn.setEnabled(bool(names) and bool(self._current_id)
                                    and self._group_spin.value() > 0)
 
@@ -241,7 +327,7 @@ class ProfileDialog(QDialog):
                 button.setCheckable(True)
                 button.setChecked(group == current)
                 button.setFixedWidth(30)
-                button.setToolTip(tr("分到第 {g} 组", "Put in group {g}", g=group))
+                button.setToolTip(tr("分到第 {g} 组", "Put in group {g}", "第 {g} グループに割り当て", g=group))
                 button.clicked.connect(
                     lambda _checked=False, i=index, g=group: self._assign(i, g))
                 group_box.addButton(button)
@@ -249,12 +335,12 @@ class ProfileDialog(QDialog):
 
             # 取消分组：单独一个「未分组」，不用再猜哪个按钮是取消。
             # 宽度必须够 —— 四个字被裁掉一半就没人认得出来。
-            clear = QPushButton(tr("未分组", "Ungroup"))
+            clear = QPushButton(tr("未分组", "Ungroup", "未割り当て"))
             clear.setFixedWidth(CLEAR_BUTTON_WIDTH)
             clear.setCheckable(True)
             clear.setChecked(current == 0 or not grouping)
             clear.setToolTip(tr("取消分组（不参与组权重）",
-                                "Remove from any group (ignored by group weighting)"))
+                                "Remove from any group (ignored by group weighting)", "グループから外す（グループ加重の対象外）"))
             clear.clicked.connect(lambda _checked=False, i=index: self._assign(i, 0))
             group_box.addButton(clear)
             row_layout.addWidget(clear)
@@ -270,10 +356,10 @@ class ProfileDialog(QDialog):
     @staticmethod
     def _group_text(group: int, grouping: bool = True) -> str:
         if not grouping:
-            return tr("不启用", "Off")
+            return tr("不启用", "Off", "無効")
         if group <= 0:
-            return tr("未分组", "No group")
-        return tr("第 {g} 组", "Group {g}", g=group)
+            return tr("未分组", "No group", "未割り当て")
+        return tr("第 {g} 组", "Group {g}", "第 {g} グループ", g=group)
 
     def _set_status(self, text: str, ok: bool = True) -> None:
         self._sizes_label.setText(text)
@@ -290,7 +376,7 @@ class ProfileDialog(QDialog):
     def _update_sizes(self) -> None:
         group_count = self._group_spin.value()
         if group_count <= 0:
-            self._set_status(tr("未启用分组", "Grouping is off"), ok=True)
+            self._set_status(tr("未启用分组", "Grouping is off", "グループ制が無効です"), ok=True)
             self._sizes_label.setStyleSheet(
                 f"color: {theme.c('faint')}; font-size: 12px;")
             return
@@ -302,12 +388,12 @@ class ProfileDialog(QDialog):
         for index in range(len(names)):
             g = self._pending.get(index, 0)
             counts[g] = counts.get(g, 0) + 1
-        parts = [tr("{g}组 {n}人", "G{g}: {n}", g=g, n=counts.get(g, 0))
+        parts = [tr("{g}组 {n}人", "G{g}: {n}", "G{g}: {n} 名", g=g, n=counts.get(g, 0))
                  for g in range(1, group_count + 1)]
         unassigned = counts.get(0, 0)
         text = " / ".join(parts)
         if unassigned:
-            text += tr("  ·  未分组 {n} 人", "  ·  ungrouped {n}", n=unassigned)
+            text += tr("  ·  未分组 {n} 人", "  ·  ungrouped {n}", "  ·  未割り当て {n} 名", n=unassigned)
             # 有人没分组时给个提醒色：这些人不参与组权重
             self._set_status(text, ok=False)
         else:
@@ -321,7 +407,7 @@ class ProfileDialog(QDialog):
                 "下面的组号按钮全部不可用。改成 1 以上即启用小组制。",
                 "A group count of 0 means this profile does not use groups: draws "
                 "use per-student counts only, and every group button below is "
-                "disabled. Set it to 1 or more to enable grouping."))
+                "disabled. Set it to 1 or more to enable grouping.", "グループ数を 0 にするとグループ制は無効になります: 抽選は個人の回数のみで、下のグループボタンはすべて無効です。1 以上にするとグループ制が有効になります。"))
         else:
             self._hint.setText(tr(
                 "点「1 2 3 …」把这个学生分到那一组；点「未分组」把他移出所有组"
@@ -331,7 +417,7 @@ class ProfileDialog(QDialog):
                 "remove them from every group (ungrouped students are ignored by group "
                 "balancing). The label on the left shows the current state. "
                 "\"Change grouping\" only fills the table — nothing is saved until "
-                "you click Save."))
+                "you click Save.", "「1 2 3 …」をクリックするとその学生をグループに割り当てます。「未割り当て」をクリックするとすべてのグループから外します（未割り当てはグループ均衡の対象外）。左側の「未割り当て / 第 N グループ」が現在の状態です。「グループ人数を変更」は表に初期値を入力するだけで、「保存」を押すと反映されます。"))
 
     def _on_group_count_changed(self, _value: int) -> None:
         """组数变化时立刻刷新：0 → 全部禁用；变大/变小 → 重排按钮。"""
@@ -356,14 +442,14 @@ class ProfileDialog(QDialog):
             return
         reply = QMessageBox.question(
             self,
-            tr("修改分组人数", "Change grouping"),
+            tr("修改分组人数", "Change grouping", "グループ人数を変更"),
             tr("将按当前 {n} 人平均分到 {g} 个组（每组约 {p} 人）。\n\n"
                "这会覆盖你在表格里已经做过的分配。\n"
                "确认后只填入界面，点「保存」才会真正生效。",
                "Spread the current {n} students across {g} groups "
                "(about {p} each).\n\nThis overwrites any assignment you already made "
                "in the table.\nAfter confirming it only fills the form — click Save "
-               "to apply.",
+               "to apply.", "現在の {n} 名を {g} グループに均等割り当てします（各グループ約 {p} 名）。\n\n表で行った割り当ては上書きされます。\n確認後は画面に入力されるだけです。「保存」を押すと反映されます。",
                n=len(names), g=group_count, p=max(1, len(names) // group_count)),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if reply != QMessageBox.Yes:
@@ -373,14 +459,14 @@ class ProfileDialog(QDialog):
 
     def _on_new(self) -> None:
         name, ok = QInputDialog.getText(
-            self, tr("新建预设", "New profile"),
-            tr("预设名称（例如：化学课）:", "Profile name (e.g. Chemistry):"))
+            self, tr("新建预设", "New profile", "プリセットを新規作成"),
+            tr("预设名称（例如：化学课）:", "Profile name (e.g. Chemistry):", "プリセット名（例: 化学の授業）:"))
         if not ok or not name.strip():
             return
         try:
             pid = self._store.create(name.strip())
         except ProfileError as exc:
-            QMessageBox.warning(self, tr("新建失败", "Could not create"), str(exc))
+            QMessageBox.warning(self, tr("新建失败", "Could not create", "新規作成に失敗"), str(exc))
             return
         self._current_id = pid
         self._refresh_combo()
@@ -392,18 +478,24 @@ class ProfileDialog(QDialog):
         profile = self._store.get(self._current_id) or {}
         reply = QMessageBox.warning(
             self,
-            tr("删除预设", "Delete profile"),
+            tr("删除预设", "Delete profile", "プリセットを削除"),
             tr("删除「{n}」？\n\n这个分组规则会从记录中移除（不可撤销），"
                "但分数和抽取次数不受影响。",
                "Delete \"{n}\"?\n\nThe grouping rule is removed (cannot be undone); "
-               "scores and draw counts are untouched.", n=profile.get("name", "")),
+               "scores and draw counts are untouched.",
+               "「{n}」を削除しますか？\n\nこのグループ規則は記録から削除されます（取り消し不可）。スコアと抽選回数は影響を受けません。",
+               n=profile.get("name", "")),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if reply != QMessageBox.Yes:
             return
         try:
-            self._store.delete(self._current_id)
+            deleted_id = self._current_id
+            self._store.delete(deleted_id)
+            from . import profile_lang, name_sources
+            profile_lang.remove_lang(deleted_id)
+            name_sources.unbind_profile(deleted_id)
         except ProfileError as exc:
-            QMessageBox.warning(self, tr("删除失败", "Could not delete"), str(exc))
+            QMessageBox.warning(self, tr("删除失败", "Could not delete", "削除に失敗"), str(exc))
             return
         self._current_id = 0
         self._refresh_combo()
@@ -430,19 +522,23 @@ class ProfileDialog(QDialog):
                            for index in range(len(names))}
                 self._store.assign_bulk(self._current_id, mapping)
         except ProfileError as exc:
-            QMessageBox.warning(self, tr("保存失败", "Could not save"), str(exc))
+            QMessageBox.warning(self, tr("保存失败", "Could not save", "保存に失敗"), str(exc))
             return
+        # 预设语言 / 名单绑定单独存旁路（不是事件链字段）
+        from . import profile_lang, name_sources
+        profile_lang.set_lang(self._current_id, self._lang_combo.currentData() or "")
+        name_sources.bind_profile(self._current_id, self._names_combo.currentData() or "")
         self.saved.emit()
         self._refresh_combo()
         self._load_current()
         if group_count <= 0:
             QMessageBox.information(
-                self, tr("已保存", "Saved"),
+                self, tr("已保存", "Saved", "保存しました"),
                 tr("已保存：这个预设不启用小组制，抽取只按每个人的次数算。",
                    "Saved: this profile does not use groups, so draws rely on "
-                   "per-student counts only."))
+                   "per-student counts only.", "保存しました: このプリセットはグループ制を使用せず、抽選は個人の回数のみで行われます。"))
         else:
             QMessageBox.information(
-                self, tr("已保存", "Saved"),
+                self, tr("已保存", "Saved", "保存しました"),
                 tr("分组已保存。用悬浮球右键 → 预设 切换过去即可生效。",
-                   "Saved. Switch to it from the ball's right-click menu → Profiles."))
+                   "Saved. Switch to it from the ball's right-click menu → Profiles.", "グループを保存しました。フローティングボールを右クリック → プリセット で切り替えると反映されます。"))

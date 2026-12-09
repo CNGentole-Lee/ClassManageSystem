@@ -1,0 +1,21 @@
+{
+  "unicode_version": "12.1.0",
+  "license": "Unicode License v3",
+  "sources": {
+    "kJapaneseOn": {
+      "url": "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/kJapaneseOn.json",
+      "sha256": "a8c2fd0f235f85f8979882419cce383e8e99c32687a8684508169a01530f609a",
+      "bytes": 289637
+    },
+    "kTraditionalVariant": {
+      "url": "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/kTraditionalVariant.json",
+      "sha256": "f168eca8b34671c3a81c337034cf5d5cc9e8b4444761e68a6b622d8e8160c170",
+      "bytes": 49140
+    },
+    "kZVariant": {
+      "url": "https://cdn.jsdelivr.net/gh/dahlia/unihan-json@gh-pages/12.1.0/kZVariant.json",
+      "sha256": "8effd51629c524728c7ae70593d079a964e508e016eb3deddd366a74a0e02172",
+      "bytes": 43559
+    }
+  }
+}

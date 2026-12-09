@@ -425,7 +425,7 @@ def save_config(config: configparser.ConfigParser, path: str = "") -> bool:
         plain = _to_bytes(config)
         blob = crypto_utils.encrypt(plain)
     except Exception as e:
-        _last_io_error = tr("加密失败: {e}", "encryption failed: {e}", e=e)
+        _last_io_error = tr("加密失败: {e}", "encryption failed: {e}", "暗号化失敗: {e}", e=e)
         return False
 
     ok = _atomic_write_bytes(data_path, blob)
@@ -922,7 +922,7 @@ class ConfigStore:
             # 保存成功；但如果密钥文件写不进去，留个可排查的痕迹（见 crypto_utils.key_error）
             self._last_error = crypto_utils.key_error()
         else:
-            self._last_error = last_save_error() or tr("写入失败", "write failed")
+            self._last_error = last_save_error() or tr("写入失败", "write failed", "書き込み失敗")
         return ok
 
     def last_error(self) -> str:

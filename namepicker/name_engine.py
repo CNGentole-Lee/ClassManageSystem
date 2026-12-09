@@ -88,21 +88,21 @@ class NameEngine(QObject):
                     if line.strip() and not line.strip().startswith('#')
                 ]
         except FileNotFoundError:
-            self.error_occurred.emit(tr("文件不存在: {p}", "File not found: {p}", p=filepath))
+            self.error_occurred.emit(tr("文件不存在: {p}", "File not found: {p}", "ファイルが存在しません: {p}", p=filepath))
             return False
         except PermissionError:
-            self.error_occurred.emit(tr("没有权限读取文件: {p}", "Permission denied: {p}", p=filepath))
+            self.error_occurred.emit(tr("没有权限读取文件: {p}", "Permission denied: {p}", "ファイルを読み込む権限がありません: {p}", p=filepath))
             return False
         except UnicodeDecodeError:
             self.error_occurred.emit(tr("文件编码不是 UTF-8，请用 UTF-8 保存名单文件。",
-                                        "The file is not UTF-8. Please save the name list as UTF-8."))
+                                        "The file is not UTF-8. Please save the name list as UTF-8.", "ファイルが UTF-8 ではありません。名簿を UTF-8 で保存してください。"))
             return False
         except OSError as e:
-            self.error_occurred.emit(tr("读取文件失败: {e}", "Failed to read file: {e}", e=e))
+            self.error_occurred.emit(tr("读取文件失败: {e}", "Failed to read file: {e}", "ファイルの読み込みに失敗: {e}", e=e))
             return False
 
         if not names:
-            self.error_occurred.emit(tr("文件中没有找到任何名字。", "No names found in the file."))
+            self.error_occurred.emit(tr("文件中没有找到任何名字。", "No names found in the file.", "ファイルに名前が見つかりませんでした。"))
             return False
 
         self._set_names(names)
@@ -156,7 +156,7 @@ class NameEngine(QObject):
     def _pick_many(self, count: int) -> list[str]:
         """抽取并记录最多 count 个互不重复的名字，成功时不发信号。"""
         if not self._names:
-            self.error_occurred.emit(tr("请先加载名单文件。", "Load a name list first."))
+            self.error_occurred.emit(tr("请先加载名单文件。", "Load a name list first.", "先に名簿ファイルを読み込んでください。"))
             return []
 
         now = time.time()
@@ -207,7 +207,7 @@ class NameEngine(QObject):
         wait_s = wait_secs % 60
         self.error_occurred.emit(
             tr("所有名字都在冷却中！\n最快可用：{n}（{m}分{s:02d}秒后）",
-               "All names are cooling down!\nNext available: {n} (in {m}m {s:02d}s)",
+               "All names are cooling down!\nNext available: {n} (in {m}m {s:02d}s)", "すべての名前がクールダウン中です！\n最も早く使えるのは: {n}（{m}分{s:02d}秒後）",
                n=best_name, m=wait_m, s=wait_s)
         )
 

@@ -232,7 +232,7 @@ class ProfileStore:
         except Exception:                              # noqa: BLE001
             return 0
         try:
-            pid = self.create(tr("默认预设", "Default"))
+            pid = self.create(tr("默认预设", "Default", "既定プリセット"))
             self.set_rule(pid, int(group_count), 0)
             self.use(pid)
         except ProfileError:
@@ -352,7 +352,7 @@ class ProfileStore:
     def describe(profile: dict | None) -> str:
         """给菜单用的一行说明。"""
         if not profile:
-            return tr("不分班", "No profiles")
+            return tr("不分班", "No profiles", "グループ分けなし")
         if profile["group_count"] <= 0:
-            return tr("未分组", "No groups")
-        return tr("{n} 组", "{n} groups", n=profile["group_count"])
+            return tr("未分组", "No groups", "未割り当て")
+        return tr("{n} 组", "{n} groups", "{n} グループ", n=profile["group_count"])
