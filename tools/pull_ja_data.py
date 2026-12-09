@@ -13,6 +13,8 @@
 
 数据遵循 Unicode License v3，见生成的 UNICODE-LICENSE.txt。
 teacher_picks.json 是老师已确认的少数多音字读法，脚本不覆盖已存在的文件。
+name_reading_fixes.json 是从 KANJIDIC2 交叉验证出的 3 条读音结论（只取事实，
+不含其数据），脚本同样不覆盖。
 """
 
 from __future__ import annotations
@@ -29,6 +31,21 @@ PROPS = ("kJapaneseOn", "kTraditionalVariant", "kZVariant")
 
 # 老师表单里已确认的读音（Unihan 给多候选时钉一个）。不进程序，放数据文件。
 TEACHER_PICKS = {"樂": "RAKU", "楽": "RAKU", "燃": "NEN"}
+
+# 从 KANJIDIC2 (EDRDG, CC BY-SA 4.0) 交叉验证出的人名用字读音。
+# 只取读音结论这一事实（姓氏在日语人名里的常规读法），不复制其数据表/字段：
+# 事实不受著作权保护，KANJIDIC2 原表不随包分发，故 SA 不触发。
+NAME_READING_FIXES = {"劉": "RYUU", "石": "SEKI", "莫": "BAKU"}
+READING_FIXES_SOURCE = {
+    "file": "name_reading_fixes.json",
+    "note": ("仅含 3 条读音结论（劉=RYUU、石=SEKI、莫=BAKU），经 KANJIDIC2 交叉验证得出。"
+             "只采用读音事实本身，未复制 KANJIDIC2 的任何表/字段；读音对应关系属事实，"
+             "不受著作权保护。KANJIDIC2 由 EDRDG 发布，CC BY-SA 4.0，"
+             "原始来源 https://www.edrdg.org/kanjidic/kanjidic2.xml.gz 。"),
+    "source": "KANJIDIC2 (EDRDG)",
+    "source_license": "CC BY-SA 4.0",
+    "source_url": "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz",
+}
 
 
 def fetch(name: str) -> tuple[bytes, str]:
@@ -90,9 +107,24 @@ def main() -> int:
         )
         print("teacher_picks.json: created")
 
+    fixes = OUT / "name_reading_fixes.json"
+    if not fixes.exists():          # 人工精选的修正，别覆盖
+        fixes.write_text(
+            json.dumps(NAME_READING_FIXES, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        print("name_reading_fixes.json: created")
+
+    source_doc = json.loads((OUT / "SOURCE.json").read_text(encoding="utf-8")) \
+        if (OUT / "SOURCE.json").exists() else {}
+    source_doc.update({
+        "unicode_version": "12.1.0",
+        "license": "Unicode License v3",
+        "reading_fixes": READING_FIXES_SOURCE,
+        "sources": sources,
+    })
     (OUT / "SOURCE.json").write_text(
-        json.dumps({"unicode_version": "12.1.0", "license": "Unicode License v3",
-                    "sources": sources}, ensure_ascii=False, indent=2),
+        json.dumps(source_doc, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     (OUT / "UNICODE-LICENSE.txt").write_text(

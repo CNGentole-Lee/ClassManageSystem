@@ -50,6 +50,28 @@ def main() -> int:
     assert translate("〇") == ("", "", "〇"), "missing-reading fallback broken"
     print("assert missing-reading -> Chinese-only fallback: PASS")
 
+    # 数据修正表：少数人名用字取 KANJIDIC2 交叉验证的读音，
+    # 且必须是 Unihan 候选里真实存在的读音；老师钉的仍优先。
+    from namepicker.ja_name import _tables, _on_of, _to_kana
+    on, variants, picks, fixes = _tables()
+    assert fixes, "name_reading_fixes.json not loaded"
+    for ch, want in fixes.items():
+        assert want in on.get(ch, []), f"fix {ch}={want} not a valid Unihan reading"
+        assert _on_of(ch) == want, f"fix {ch} did not take effect"
+        assert translate(ch)[1] == _to_kana(want), f"fix {ch} not rendered"
+    print(f"assert {len(fixes)} reading fixes valid and applied: PASS")
+    for ch, want in picks.items():    # 老师钉的不能被修正表覆盖
+        base = "樂" if ch == "楽" else ch
+        assert _on_of(base) == want, f"teacher pick {ch} lost priority"
+    print("assert teacher picks keep priority: PASS")
+    # 修正值必须落在 Unihan 候选内：这条保证上游换数据后钉不存在的读音会被忽略。
+    # _tables 是 lru_cache，改它返回的字典对象即可，不要 cache_clear（会重读文件）。
+    on["測試"] = ["ALPHA"]
+    fixes["測試"] = "OMEGA"
+    assert _on_of("測試") == "ALPHA", "invalid fix must be ignored"
+    del on["測試"], fixes["測試"]
+    print("assert invalid reading fix is ignored: PASS")
+
     app = QApplication([])
     root = QWidget()
     root.setFixedSize(680, 540)
