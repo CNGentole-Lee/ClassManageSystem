@@ -466,6 +466,12 @@ def test_popup(engine):
     check("1 name -> 1 column", popup._grid_shape(1) == (1, 40))
     check("10 names -> 5 columns, 2 rows", popup._grid_shape(10)[0] == 5)
 
+    # 揭晓后停留按人数分档：1~2 人 5s / 3~6 人 20s / 7+ 60s
+    tiers = {n: DrawResultPopup._auto_close_ms_for(n) for n in (1, 2, 3, 6, 7, 10)}
+    check("auto-close tiers: 1-2 -> 5s, 3-6 -> 20s, 7+ -> 60s",
+          tiers == {1: 5000, 2: 5000, 3: 20000, 6: 20000, 7: 60000, 10: 60000},
+          f"actual {tiers}")
+
     popup.set_name_pool(engine.get_names())
 
     # 单抽走的是 show_results([name])，先确认它确实只建一个格子
@@ -500,7 +506,16 @@ def test_popup(engine):
     shown = [lb._zh.text() if isinstance(lb, JaNameCard) else lb.text()
              for lb in popup._name_labels]
     check("all 5 results revealed together when rolling stops", shown == results, f"actual {shown}")
+    # 3~6 人档：揭晓后显示倒计时，剩余秒数在 1~20 之间（此时已过约 3s）
+    popup._update_countdown()
+    cd = popup._countdown.text()
+    import re as _re
+    m = _re.search(r"(\d+)", cd)
+    check("countdown is visible after reveal for a 3-6 draw",
+          not popup._countdown.isHidden() and m is not None and 1 <= int(m.group(1)) <= 20,
+          f"text={cd!r} hidden={popup._countdown.isHidden()}")
     popup._on_close()
+    check("closing hides the countdown", popup._countdown.isHidden())
 
 
 def test_main_window(engine):
