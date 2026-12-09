@@ -75,7 +75,12 @@ a = Analysis(
         (os.path.join(ROOT, "LICENSE"), "."),
         (os.path.join(ROOT, "NOTICE"), "."),
         (os.path.join(ROOT, "THIRD-PARTY-NOTICES.md"), "."),
+        # vendor 的 pypinyin 是动态 import（见 ja_name._get_pinyin），
+        # PyInstaller 静态分析看不到，必须显式随包；含词库 JSON 与 MIT 许可证。
+        (os.path.join(ROOT, "vendor", "pypinyin"), "vendor/pypinyin"),
     ] + _BACKUP_DATAS,
+    # 故意不加 hiddenimports：让 pypinyin 只从上面 datas 的源码目录加载，
+    # 这样 phrases_dict.py 用 __file__ 找 JSON 才能命中；塞进 PYZ 反而找不到词库。
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

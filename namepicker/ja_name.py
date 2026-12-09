@@ -25,8 +25,9 @@
 语义判定数据源：
   * reading_bridge.json —— 高频多音字"中文读音 -> 日语音读"的词源桥表，
     只收录"中文异读对应日语异读"的字（乐等）；日语同音的多音字不收录。
-  * pypinyin（MIT）—— 2.5MB 中文短语词库做多音消歧，纯离线、惰性加载，
-    环境没装时优雅降级为单字结论（见 _semantic_on）。
+  * pypinyin（MIT）—— 2.5MB 中文短语词库做多音消歧，源码 vendor 在
+    vendor/pypinyin（不从 pip 安装），纯离线、惰性加载；万一加载失败
+    优雅降级为单字结论（见 _semantic_on）。
 
 读音结论与桥表都只是语言事实（不受著作权保护），未复制第三方数据表，
 来源与许可见 resources/data/SOURCE.json。
@@ -151,10 +152,29 @@ def _tables() -> tuple[dict, dict, dict, dict, dict, dict]:
             load("name_reading_fixes.json"), load("reading_bridge.json"))
 
 
-# pypinyin 惰性加载：它带 2.5MB 词库，只在日语三行名真正用到、且名单里
-# 有桥表多音字时才加载，不拖慢普通（非日语）启动。环境没装也能降级运行。
+# pypinyin 惰性加载：源码已 vendor 进项目（vendor/pypinyin，MIT），
+# 不依赖 pip 安装——教室机零联网、CI 不必装依赖。它的 2.5MB 词库只在
+# 日语三行名真正用到时才加载，不拖慢普通（非日语）启动。
+# 加载顺序：项目内 vendor/ 优先，找不到再回退系统安装（兼容开发环境）。
 _pinyin = None
 _pinyin_tried = False
+
+
+def _vendor_dir() -> Path | None:
+    """定位 vendor/ 目录（源码运行与 onedir 打包两种布局）。"""
+    here = Path(__file__).resolve().parent
+    # onedir 打包后：数据在 exe 同级目录；onefile 在 sys._MEIPASS；
+    # 源码运行：项目根（namepicker 的上级）。
+    bases = [here.parent, Path.cwd(),
+             Path(sys.executable).resolve().parent]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bases.append(Path(meipass))
+    for base in bases:
+        cand = base / "vendor"
+        if (cand / "pypinyin" / "__init__.py").is_file():
+            return cand
+    return None
 
 
 def _get_pinyin():
@@ -162,6 +182,11 @@ def _get_pinyin():
     if _pinyin_tried:
         return _pinyin
     _pinyin_tried = True
+    vendor = _vendor_dir()
+    if vendor is not None:
+        vpath = str(vendor)
+        if vpath not in sys.path:
+            sys.path.insert(0, vpath)   # vendor 优先于 site-packages
     try:
         from pypinyin import pinyin as _py, Style
         _pinyin = (_py, Style)

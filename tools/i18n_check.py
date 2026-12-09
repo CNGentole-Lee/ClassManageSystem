@@ -526,6 +526,8 @@ def main() -> int:
           "libsodium" in deps_text and "LGPL" in deps_text)
     check("dependencies tab explains Qt replaceability",
           "替换" in deps_text or "replace" in deps_text)
+    check("dependencies tab discloses vendored pypinyin (MIT)",
+          "pypinyin" in deps_text and "MIT" in deps_text)
     dlg.deleteLater()
     dlg.close()
 
