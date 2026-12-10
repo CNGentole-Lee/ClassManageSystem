@@ -107,6 +107,12 @@ a = Analysis(
         # 随包数据的许可证全文（合规底线：resources 即使漏放，声明也在包里）
         (os.path.join(ROOT, "resources", "fonts", "OFL-LICENSE.txt"), "."),
         (os.path.join(ROOT, "resources", "data", "UNICODE-LICENSE.txt"), "."),
+        # 日语三行名读音数据（surname/name_reading_fixes/reading_bridge/ja_on/
+        # variant.json）与 CJK 字体：ja_name._data_dir() 在 _MEIPASS 或 exe 同级
+        # 的 resources/data 下找；PyInstaller 静态分析看不到（运行期按文件名读），
+        # 必须显式整目录随包。缺了日语三行名会静默退化成空读音。
+        (os.path.join(ROOT, "resources", "data"), "resources/data"),
+        (os.path.join(ROOT, "resources", "fonts"), "resources/fonts"),
         # vendor 的 pypinyin 是动态 import（见 ja_name._get_pinyin），
         # PyInstaller 静态分析看不到，必须显式随包；含词库 JSON 与 MIT 许可证。
         (os.path.join(ROOT, "vendor", "pypinyin"), "vendor/pypinyin"),

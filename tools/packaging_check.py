@@ -233,6 +233,13 @@ def main() -> int:
     check("installer deletes the main exe on upgrade",
           "InstallDelete" in iss and "MyAppExeName" in iss.split("[InstallDelete]")[1])
 
+    # ---- runtime data bundled (V4.1.1 follow-up: ja reading tables) --------
+    for spec_label, spec_text in (("Windows", win_spec), ("macOS", mac_spec)):
+        check(f"{spec_label} spec bundles ja reading data directory",
+              '"resources/data")' in spec_text)
+        check(f"{spec_label} spec bundles CJK font directory",
+              '"resources/fonts")' in spec_text)
+
     print("\n" + "=" * 60)
     if failed:
         print(f"{len(failed)} FAILED: {failed}")
