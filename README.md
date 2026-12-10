@@ -80,6 +80,7 @@
 ## 截图
 
 > 下面的图由 `python tools/make_screenshots.py` 直接抓取真实控件生成，界面改动后重跑一次即可同步，不是手绘示意图。
+> 全部按 **4K 分辨率**（`QT_SCALE_FACTOR=4`，offscreen 下亦可生成）渲染，与教室白板的颗粒度对齐。三语（中文 / English / 日本語）各有独立截图。
 
 ### 小组积分面板
 
@@ -262,7 +263,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 | ---- | ----------------------------------------------- |
 | 左键双击 | 抽 1 个人                                          |
 | 左键拖动 | 移动悬浮球                                           |
-| 右键   | 菜单：连抽 2~10 人 / 积分管理 / 打开管理面板 / 抽取名字 / 彻底重置 / 退出 |
+| 右键   | 菜单：连抽 2~10 人 / 积分管理 / 预设 / 日语三行名 / 打开管理面板 / 抽取名字 / 彻底重置 / 关于 / 退出 |
 | 抽中时  | 短暂闪金色                                           |
 
 ### 积分面板
@@ -324,9 +325,10 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
   - Windows 打包时 spec 会把 `version_info.txt` 模板里的版本号替换掉，生成
     `version_info.generated.txt` 再交给 PyInstaller（模板不再手改）；
   - macOS 打包时 spec 直接读取 `VERSION`，填进 `CFBundleShortVersionString` / `CFBundleVersion`。
-- 托盘「彻底重置...」：组名、积分、长期公平记录、抽取历史全部回到出厂状态。
+- 托盘「彻底重置...」：先弹出范围选择框，组名 / 积分 / 长期公平记录 / 抽取历史可分别勾选，
+  再二次确认后才清空所选项目。
 - 「关于」窗口是**非模态**的：打开许可证时仍可双击悬浮球抽人；抽选结果会盖在它上面。
-  （GPL 只要求许可证可查看，不要求阻塞整个程序。）
+  （Apache-2.0 只要求许可证可查看，不要求阻塞整个程序。）
 - 重置会**校验写盘**：若磁盘写入失败（Windows 上文件被占用/只读时 `os.replace` 会失败），
   会弹出「重置没有完全生效」并给出系统原因，界面回退到磁盘上的真实数据，不再假装成功。
 
@@ -758,7 +760,7 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │
 ├── tools/                           # 测试与开发脚本（不随程序分发）
 │   ├── run_all_tests.py             # 一键跑全套测试（自动找解释器 / 限时 / 隔离）
-│   ├── make_screenshots.py          # 生成 docs/images 下的 README 截图（中/英、深/浅）
+│   ├── make_screenshots.py          # 生成 docs/images 截图（中/英/日、深/浅、4K）
 │   ├── config_check.py              # 存储往返测试（不依赖 Qt）
 │   ├── config_crypto_check.py       # 加密存储 / 篡改回档 / 迁移 自检
 │   ├── log_crypto_check.py          # 操作日志：自动记录 / 篡改回档 / 防回滚
@@ -840,8 +842,8 @@ python tools/ledger_check.py           # 事件链：迁移、C++ 改分、回�
 - `stats_check` 现在覆盖：抽取次数属于**当前预设**（化学课与语文课各算各的）、
   名单没对齐时宁可报错也不静默丢次数、旧 `stats.ini` 只迁移一次。
 - `i18n_check` 现在覆盖：关于窗口非模态时悬浮球仍可抽人、隐藏父窗口下的对话框定位、
-  语言双写、`--restarted` 参数、单实例重试（跨进程）、切语言强退旧实例、旧数据升级
-  弹窗的双语/10 秒门禁/只弹一次。
+  语言双写、语言切换走**热切换**（不发 `restart_requested`、不弹重启询问）、
+  预设可绑定语言、单实例重试（跨进程）、旧数据升级弹窗的双语/10 秒门禁/只弹一次。
 - `windows_check` 现在覆盖：对话框置顶（`WS_EX_TOPMOST`）、语言写入 `config.dat`。
 - `config_crypto_check` / `log_crypto_check` 会在临时 HOME 下运行，**不碰你的真实数据**；装了 PySide6 时还会验证真实的 QSettings 隐蔽备份。
 - 冒烟测试构造 `MainWindow` 会读写真实注册表（Windows），脚本会先备份开机自启动项、跑完还原；macOS/Linux 自动跳过。
@@ -902,6 +904,10 @@ CLASSMANAGE_THEME=dark python tools/make_screenshots.py   # 深色，输出 *-da
 - **测试里不能出现阻塞式对话框**：CI/无头环境没人点「确定」，会永久卡住。
   `tools/_headless.py` 的 `install()` 会把 `QMessageBox` 的四个静态方法替换成
   立即返回；新增测试请在创建 `QApplication` 前调用它。
+- **碰 `QSettings` / `profile_lang` / `ja_mode` 的调试脚本必须先隔离设置**：脚本开头
+  `from _settings_isolation import isolate_settings; isolate_settings()`。
+  忘掉的后果是改到用户真实设置（历史上出过「界面语言全变日语」的事故）；
+  测试脚本已统一隔离，不会污染真实注册表 / plist。
 - **业务规则只在 C++ 里**：不要在图界面或 `ConfigStore` 里再判断“组号是否合法 /
   分数是否超限”。新增操作走 `ConfigStore._ledger_apply(op, **kwargs)`，
   由 `cmd_sign apply` 校验；被拒绝时返回 `False`，调用方必须放弃本次改动。
@@ -1147,7 +1153,9 @@ or subtract group points while PowerPoint stays in full screen.
 
 > Every image below is captured from the real widgets by
 > `python tools/make_screenshots.py`. Re-run it after UI changes instead of drawing
-> mockups by hand.
+> mockups by hand. All are rendered at **4K resolution** (`QT_SCALE_FACTOR=4`, which
+> also works headless/offscreen) to match the pixel density of a classroom whiteboard.
+> Each language (Chinese / English / Japanese) has its own set of screenshots.
 
 ### Group points panel
 
@@ -1368,7 +1376,7 @@ Grab it from **GitHub Releases** (if nothing is published yet, see
 | ------------------- | ----------------------------------------------------------------------- |
 | Double-click (left) | Draw one student                                                        |
 | Drag (left)         | Move the ball                                                           |
-| Right-click         | Menu: draw 2–10 / points / open panel / draw a name / full reset / quit |
+| Right-click         | Menu: multi-draw 2–10 / points / profiles / Japanese 3-line names / open panel / draw a name / full reset / About / quit |
 | On draw             | Brief golden flash                                                      |
 
 ### Points panel
@@ -1440,8 +1448,8 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - Tray → "Full reset...": choose group names, scores, lifetime fairness counts and draw
   history individually.
 - The About window is **non-modal**: drawing from the floating ball still works while the
-  licence is open, and the result popup appears above it (GPL only requires the licence to
-  be viewable, not that it blocks the app).
+  licence is open, and the result popup appears above it (Apache-2.0 only requires the
+  licence to be viewable, not that it blocks the app).
 - A reset **verifies the write**: if the disk write fails (on Windows `os.replace` fails
   when the file is locked or read-only) a "Reset did not fully apply" dialog reports the
   OS reason and the UI falls back to the real on-disk data instead of pretending success.
@@ -1933,7 +1941,7 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │
 ├── tools/                           # test and dev scripts (not shipped)
 │   ├── run_all_tests.py             # one-shot full suite (interpreter / timeout / isolation)
-│   ├── make_screenshots.py          # generate docs/images screenshots (zh/en, light/dark)
+│   ├── make_screenshots.py          # generate docs/images screenshots (zh/en/ja, light/dark, 4K)
 │   ├── config_check.py              # storage round-trip (no Qt)
 │   ├── config_crypto_check.py       # encryption / tamper recovery / migration
 │   ├── log_crypto_check.py          # operation log: auto record / tamper recovery / anti-rollback
@@ -2008,7 +2016,7 @@ python tools/macos_check.py --fullscreen   # additionally verify a real native f
 python tools/smoke_test.py             # GUI smoke: signals, layout, persistence, undo, multi-draw
 python tools/group_count_stress.py     # group count + stress test (100 rounds)
 python tools/wipe_check.py             # full reset: selection and per-part clearing
-python tools/i18n_check.py             # bilingual: default group names, restart args, long-name elision, bilingual log (GUI required)
+python tools/i18n_check.py             # trilingual: default group names, live language switch, long-name elision, bilingual log (GUI required)
 python tools/native_check.py           # native module: state machine, rule rejections, tamper/reorder/other-machine
 python tools/ledger_check.py           # event chain: migration, C++ scoring, rollback detection, shadow restore
 ```
@@ -2017,9 +2025,10 @@ python tools/ledger_check.py           # event chain: migration, C++ scoring, ro
   the UI falls back to the on-disk data, and `os.replace` retries transient Windows locks
   before failing.
 - `i18n_check` now also covers: drawing works while About is open, dialog placement with a
-  hidden parent, language dual persistence, the `--restarted` argument, cross-process
-  single-instance retries, force-killing the old instance on a language switch, and the
-  legacy-data notice (bilingual, 10-second gate, shown once only).
+  hidden parent, language dual persistence, **live language switching** (no
+  `restart_requested`, no restart prompt), per-profile language binding, cross-process
+  single-instance retries, and the legacy-data notice (bilingual, 10-second gate, shown
+  once only).
 - `windows_check` now also covers: dialogs pinned topmost (`WS_EX_TOPMOST`) and the language
   persisted in `config.dat`.
 - `config_crypto_check` / `log_crypto_check` run under a temporary HOME, so your **real
@@ -2041,9 +2050,12 @@ python tools/weighting_demo.py         # old vs new distribution
 Regenerate the README screenshots:
 
 ```bash
-python tools/make_screenshots.py                          # light (default)
+python tools/make_screenshots.py                          # light (default), 4K (QT_SCALE_FACTOR=4)
 CLASSMANAGE_THEME=dark python tools/make_screenshots.py   # dark, outputs *-dark.png
 CLASSMANAGE_LANG=en python tools/make_screenshots.py      # English, outputs *-en.png
+CLASSMANAGE_LANG=ja python tools/make_screenshots.py      # Japanese, outputs *-ja.png
+# 组合：CLASSMANAGE_LANG=ja CLASSMANAGE_THEME=dark → *-dark-ja.png
+# 调分辨率：SHOT_SCALE=2（默认 4）；offscreen 下同样生效、不报错
 ```
 
 The script moves windows off screen before calling `grab()`, so nothing flashes on your
@@ -2082,6 +2094,11 @@ desktop, and it uses a temporary directory instead of your real config.
 - **No blocking dialogs in tests**: CI/headless has nobody to click OK, so `exec()` hangs
   forever. `tools/_headless.py`'s `install()` replaces the four `QMessageBox` statics with
   immediate returns; call it before creating `QApplication` in new tests.
+- **Debug scripts that touch `QSettings` / `profile_lang` / `ja_mode` must isolate settings
+  first**: put `from _settings_isolation import isolate_settings; isolate_settings()` at the
+  top. Forgetting it writes the user's real settings (there was an incident where the UI
+  language all turned Japanese); test scripts already isolate, so the real registry / plist
+  stay clean.
 - **Business rules live only in C++**: do not re-check "group in range / score limit" in
   the UI or in `ConfigStore`. New operations go through
   `ConfigStore._ledger_apply(op, **kwargs)`, validated by `cmd_sign apply`; a rejection
@@ -2229,8 +2246,10 @@ ASCII + CRLF.
   source altogether (byte lists), at the cost of rewriting 35 call sites — not done.
 - **No code signing / notarisation**: Windows shows SmartScreen, and macOS requires
   right-click → Open when the app is copied to another machine.
-- **CI cannot be used; no cross-compilation**: CI hangs at the smoke-test stage because
-  there is no GUI, so be aware; PyInstaller does not support cross-compilation.
+- **No cross-compilation**: PyInstaller does not support it — on macOS you cannot produce
+  a `.exe`, and the Windows build must run on Windows (locally or on a Windows runner).
+  The test suite itself is headless-safe (`QT_QPA_PLATFORM=offscreen`), and CI builds for
+  both platforms are enabled and running.
 - **Full-screen overlay on macOS depends on the activation policy**: a higher window level
   alone is useless — a regular app occupies its own desktop Space, so once another app
   goes full screen it is simply not in that Space. The app switches to the **accessory**

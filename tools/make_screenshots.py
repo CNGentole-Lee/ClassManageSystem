@@ -6,7 +6,9 @@
 产物: docs/images/*.png
     - 直接把真实控件 grab() 成图片，界面改了重跑一次就能同步更新。
     - 窗口都移到屏幕外（-5000,-5000）再截图，不会在你屏幕上闪。
-    - Retina 上 grab 出来是 2x，这里缩回 1x 输出，控制仓库体积。
+    - 4K 高清：用 QT_SCALE_FACTOR=4 让 Qt 以 4x DPI 矢量重绘，grab() 直接
+      产出 4x 像素（offscreen 下也生效，字体锐利，不是插值放大）。
+      对比教室现代化白板的颗粒度。可用 SHOT_SCALE 环境变量覆盖。
     - 用临时目录当数据目录，不碰真实的 config.dat / points_log.dat。
 
 为什么不用系统级截屏：
@@ -14,6 +16,10 @@
 """
 
 import os
+# 必须在 import PySide6 / 创建 QApplication 之前设好，DPR 才生效。
+# offscreen 下同样有效：实测 DPR=4 → grab() 直接得到 4x 像素的锐利图。
+os.environ.setdefault("QT_SCALE_FACTOR", os.environ.get("SHOT_SCALE", "4"))
+
 import sys
 import tempfile
 import time
@@ -35,7 +41,7 @@ isolate_settings()
 from _v4_fixture import open_store  # noqa: E402
 
 from PySide6.QtCore import QRectF, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QFont, QImage, QPainter  # noqa: E402
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from namepicker import i18n, theme  # noqa: E402
@@ -58,9 +64,9 @@ VARIANT = (os.environ.get("CLASSMANAGE_THEME") or "light").lower()
 THEME_SUFFIX = "" if VARIANT == "light" else f"-{VARIANT}"
 os.environ["CLASSMANAGE_THEME"] = VARIANT
 
-#: 语言变体：CLASSMANAGE_LANG=zh|en（默认 zh），英文输出带 -en 后缀
+#: 语言变体：CLASSMANAGE_LANG=zh|en|ja（默认 zh），输出 -en / -ja 后缀
 LANG = (os.environ.get("CLASSMANAGE_LANG") or "zh").lower()
-LANG_SUFFIX = "" if LANG.startswith("zh") else "-en"
+LANG_SUFFIX = "" if LANG.startswith("zh") else (f"-{LANG[:2]}")
 SUFFIX = THEME_SUFFIX + LANG_SUFFIX
 os.environ["CLASSMANAGE_LANG"] = LANG
 
@@ -76,8 +82,12 @@ def process(app, ms: int = 150) -> None:
         time.sleep(0.01)
 
 
-def save(widget, name: str, scale: int = 2) -> None:
-    """渲染控件并保存为 1x PNG（scale=2 表示从 Retina 的 2x 缩回 1x）。"""
+def save(widget, name: str, scale: int = 1) -> None:
+    """保存 grab() 原始像素——QT_SCALE_FACTOR=4 下即为 4K 锐利图。
+
+    旧版默认 scale=2 对折（Retina 2x 缩回 1x 的遗留），offscreen 下 grab 本就是
+    1x，再对折只会让字发虚。现在直接存原图，DPR 交给 QT_SCALE_FACTOR 处理。
+    """
     pix = widget.grab()
     if scale > 1:
         pix = pix.scaled(pix.width() // scale, pix.height() // scale,
@@ -95,35 +105,51 @@ def shot_floating_ball(app) -> None:
     ball.show()
     process(app, 300)
 
-    w, h = 720, 240
+    # 逻辑尺寸保持 720×240；物理画布按 DPR 放大（4K 方案），
+    # painter.scale(DPR) 让下面的坐标/字体都按逻辑值书写即可。
+    lw, lh = 720, 240
+    dpr = QGuiApplication.primaryScreen().devicePixelRatio()
+    w, h = int(lw * dpr), int(lh * dpr)
     canvas = QImage(w, h, QImage.Format_ARGB32)
+    canvas.setDevicePixelRatio(dpr)
     dark = theme.is_dark()
     canvas.fill(QColor(28, 30, 34) if dark else QColor(246, 247, 249))
     painter = QPainter(canvas)
+    painter.scale(dpr, dpr)
     painter.setPen(QColor(70, 74, 82) if dark else QColor(206, 210, 216))
-    painter.drawLine(0, 26, w, 26)                    # 屏幕右边缘
+    painter.drawLine(0, 26, lw, 26)                   # 屏幕右边缘
     painter.setPen(QColor(226, 230, 236) if dark else QColor(120, 126, 136))
     painter.setFont(theme.font(13))
     painter.drawText(26, 66, i18n.tr("悬浮球：50×50，默认贴在屏幕右侧边缘",
-                                    "Floating ball: 50x50, docked to the right screen edge"))
+                                    "Floating ball: 50x50, docked to the right screen edge",
+                                    "フローティングボール：50×50、画面右端に常駐"))
     painter.setFont(theme.font(12))
     painter.setPen(QColor(168, 176, 186) if dark else QColor(140, 146, 156))
-    painter.drawText(26, 108, i18n.tr("双击 = 抽 1 人", "Double-click = draw one name"))
+    painter.drawText(26, 108, i18n.tr("双击 = 抽 1 人", "Double-click = draw one name",
+                                     "ダブルクリック = 1 人抽選"))
     painter.drawText(26, 138, i18n.tr("右键 = 连抽 2~10 人 · 积分管理 · 打开管理面板",
-                                     "Right-click = draw 2-10 · points · open panel"))
+                                     "Right-click = draw 2-10 · points · open panel",
+                                     "右クリック = 連続抽選 2〜10 人 · ポイント · 管理パネル"))
     painter.drawText(26, 186, i18n.tr("始终置顶、不抢焦点，可在 PPT 全屏放映时操作",
-                                     "Always on top, never steals focus, works over full-screen slides"))
+                                     "Always on top, never steals focus, works over full-screen slides",
+                                     "常に最前面・フォーカスを奪わず、PPT 全画面でも操作可"))
     painter.setPen(QColor(70, 74, 82) if dark else QColor(206, 210, 216))
-    painter.drawLine(26, 204, w - 26, 204)
+    painter.drawLine(26, 204, lw - 26, 204)
     painter.end()
 
-    ball_pix = ball.grab().scaled(ball.width(), ball.height(),
-                                  Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    # ball.grab() 在 DPR=4 下已是 4x 像素；按逻辑矩形贴到 4x 画布上，
+    # Qt 会按 pixmap 自身 DPR 正确绘制，不会二次放大。
+    ball_pix = ball.grab()
     final = QImage(w, h, QImage.Format_ARGB32)
+    final.setDevicePixelRatio(dpr)
     final.fill(Qt.transparent)
     compose = QPainter(final)
+    compose.scale(dpr, dpr)
     compose.drawImage(0, 0, canvas)
-    compose.drawPixmap(w - ball_pix.width() - 12, (h - ball_pix.height()) // 2 - 6, ball_pix)
+    compose.drawPixmap(QRectF(lw - ball.width() / dpr - 12,
+                              (lh - ball.height() / dpr) / 2 - 6,
+                              ball.width() / dpr, ball.height() / dpr),
+                       ball_pix, QRectF(0, 0, ball_pix.width(), ball_pix.height()))
     compose.end()
 
     name = f"floating-ball{SUFFIX}.png"
@@ -143,15 +169,18 @@ def scrub_paths(widget) -> None:
     """
     import re
 
-    from PySide6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel, QLineEdit
+
+    def clean(text: str) -> str:
+        text = text.replace(ROOT + os.sep, "").replace(ROOT, ".")
+        # 任意绝对/相对路径 -> 只留文件名（含 .txt 名单路径）
+        return re.sub(r"[^\s:：()（）]*[/\\]([^/\\\s:：()（）]+\.(?:dat|ini|log|png|txt))",
+                      r"\1", text)
 
     for label in widget.findChildren(QLabel):
-        text = label.text()
-        text = text.replace(ROOT + os.sep, "").replace(ROOT, ".")
-        # 任意绝对/相对路径 -> 只留文件名
-        text = re.sub(r"[^\s:：()（）]*[/\\]([^/\\\s:：()（）]+\.(?:dat|ini|log|png))",
-                      r"\1", text)
-        label.setText(text)
+        label.setText(clean(label.text()))
+    for edit in widget.findChildren(QLineEdit):
+        edit.setText(clean(edit.text()))
 
 
 LONG_GROUP_NAMES = ["Bartholomew Montgomery-Fitzgerald",
@@ -243,7 +272,7 @@ def main() -> int:
     engine.cooldowns_updated.connect(win.on_cooldowns_updated)
     engine.history_cleared.connect(win.on_history_cleared)
     win.move(OFFSCREEN, OFFSCREEN)
-    win.resize(900, 640)
+    win.resize(1300, 700)   # 加宽，三语下底栏按钮文字都不被截断（日语最长）
     win.showNormal()
     process(app, 300)
 
@@ -253,6 +282,8 @@ def main() -> int:
         engine.draw_name()
         process(app, 60)
     process(app, 500)
+    scrub_paths(win)                        # 去掉界面里残留的本机绝对路径（如名单 .txt）
+    process(app, 100)
     save(win, "main-window.png")
 
     popup = DrawResultPopup()
