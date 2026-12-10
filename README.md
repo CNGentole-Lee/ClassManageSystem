@@ -45,7 +45,7 @@
 </p>
 
 <p align="center">
-  <sub>本页中英双语 · This page is bilingual — 点上方徽章切换 / use the badges above to switch · 日本語版另见 README-ja.md（AI 生成未审核，以英文为准）</sub>
+  <sub>本页中英双语 · This page is bilingual — 点上方徽章切换 / use the badges above to switch · 日本語版另见 README-ja.md（AI 生成未审核；**与英文有出入或歧义时一律以英文为准** / if in doubt, the English version wins）</sub>
 </p>
 
 ---
@@ -705,7 +705,10 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   └── pypinyin/                    # 中文多音消歧（MIT，LICENSE.txt 同目录）
 ├── resources/                       # 随包只读数据（手动放 onedir 整目录）
 │   ├── data/                        # 音读表/字形归一/姓氏/词源桥 + SOURCE.json + Unicode 许可
+│   │                                # 详见 resources/data/README.md（大表勿手改）
 │   └── fonts/                       # Noto Sans CJK JP 字体 + OFL 许可
+├── reading_tools/                   # 人工查看工具（不进测试套件）
+│   └── lookup_reading.py            # 查某字/名字的日语读音及数据来源
 ├── native/                          # 原生模块（只发布二进制；源码不进仓库）
 │   ├── LICENSE                      # 专有许可：随程序使用，禁止单独分发/逆向
 │   ├── cmd_sign / cmd_verify         # 签名器 / 验证器（macOS 二进制）
@@ -1886,7 +1889,10 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   └── pypinyin/                    # Chinese polyphone disambiguation (MIT, LICENSE.txt)
 ├── resources/                       # bundled read-only data (manual copy into onedir)
 │   ├── data/                        # on-reading/variant/surname/bridge tables + SOURCE.json
+│   │                                # see resources/data/README.md (large tables: generated)
 │   └── fonts/                       # Noto Sans CJK JP font + OFL licence
+├── reading_tools/                   # human-facing inspect tools (not in the test suite)
+│   └── lookup_reading.py            # look up a character's Japanese reading + its source table
 ├── native/                          # native modules (binaries only; source not in repo)
 │   ├── LICENSE                      # proprietary licence: use with the app, no redistribution
 │   ├── cmd_sign / cmd_verify         # signer / verifier (macOS binaries)

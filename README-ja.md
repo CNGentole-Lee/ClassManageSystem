@@ -1,22 +1,24 @@
 <!--
   日本語版ドキュメントについて / About the Japanese document / 关于日语文档
 
-  中文：作者不懂日语。本文档由 AI 生成且未经审核，可能存在表述歧义或错误，
-        请以英文版 README.md 为准。
+  中文：作者不懂日语。本文档由 AI 生成且未经审核。若英文版与本文有出入或歧义，
+        一律以英文版 README.md 为准（英文版是唯一正式版）。
   English: The author does not speak Japanese. This document is AI-generated and
-         unreviewed; it may contain ambiguous or incorrect wording. Please refer
-         to the English README.md as the authoritative version.
+         unreviewed. If it conflicts with or is ambiguous against the English
+         version, the English README.md always wins — it is the sole authoritative
+         version.
   日本語：著者は日本語を理解しません。本文書は AI により生成され未レビューです。
-        表現の曖昧さや誤りが含まれる可能性があります。英語版 README.md を正式版としてください。
+        英語版と本文に食い違いや曖昧さがある場合は、常に英語版 README.md を正とし、
+        英語版を優先してください（英語版が唯一の正式版です）。
 
   互達：README.md（中文/English 正式版） · README-ja.md（本文） · THIRD-PARTY-NOTICES.md（ライセンス）
 -->
 
-> **中文**：作者不懂日语。本文档由 AI 生成、未经审核，可能有表述歧义或错误，**请以英文版为准**。
+> **中文**：作者不懂日语。本文档由 AI 生成、未经审核。**若英文版与本文有出入或歧义，一律以英文版为准**（英文版是唯一正式版）。
 >
-> **English**: The author does not speak Japanese. This document is AI-generated and unreviewed; it may contain ambiguous or incorrect wording. **Please refer to the English version as authoritative.**
+> **English**: The author does not speak Japanese. This document is AI-generated and unreviewed. **If it conflicts with or is ambiguous against the English version, the English version always wins** — it is the sole authoritative version.
 >
-> **日本語**：著者は日本語を理解しません。本文書は AI 生成・未レビューであり、表現の曖昧さや誤りが含まれる可能性があります。**英語版を正式な記述としてご参照ください。**
+> **日本語**：著者は日本語を理解しません。本文書は AI 生成・未レビューです。**英語版と本文の記述に食い違いや曖昧さがある場合は、常に英語版を正とし、英語版を優先してください（英語版が唯一の正式版です）。**
 
 ---
 
@@ -483,7 +485,10 @@ bash packaging/macos/build.command
 │   └── pypinyin/                    # 中国語多音字の判別（MIT、LICENSE.txt 同梱）
 ├── resources/
 │   ├── data/                        # 音読み表・字形正規化・姓・詞源ブリッジ + SOURCE.json
+│   │                                # 詳細は resources/data/README.md（大表は生成物）
 │   └── fonts/                       # Noto Sans CJK JP フォント + OFL ライセンス
+├── reading_tools/                   # 人間向けの調査ツール（テストスイートには含まない）
+│   └── lookup_reading.py            # 漢字の日本語読みと出所テーブルを調べる
 ├── native/                          # ネイティブモジュール（バイナリのみ、ソース非公開）
 │   ├── LICENSE                      # 独自ライセンス
 │   ├── cmd_sign / cmd_verify         # 署名器／検証器（macOS バイナリ）
