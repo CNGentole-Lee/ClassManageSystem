@@ -204,6 +204,23 @@ jobs:
           if ls dist/*.zip >/dev/null 2>&1; then cp dist/*.zip out/; fi
           du -sh out/*
 
+      - name: Assert artifacts match this version
+        # 构建端闸门：dmg/zip 名字必须含本提交的 VERSION，
+        # 防止旧产物被当成新版本（与 release 端闸门双重保险）。
+        run: |
+          set -euo pipefail
+          VER=$(python tools/_version.py)
+          found=0
+          for f in out/*.dmg out/*.zip; do
+            [ -e "$f" ] || continue
+            found=1
+            case "$(basename "$f")" in
+              *"$VER"*) echo "OK: $(basename "$f")" ;;
+              *) echo "::error::artifact name lacks $VER: $(basename "$f")"; exit 1 ;;
+            esac
+          done
+          [ "$found" -eq 1 ] || { echo "::error::no dmg/zip artifact produced"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: ClassManageSystem-macos-arm64

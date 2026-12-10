@@ -212,6 +212,27 @@ def main() -> int:
           "cmd_sign" in build_cmd and "cmd_verify" in build_cmd)
     check("macOS build no longer depends on PyQt5", "PyQt5" not in build_cmd)
 
+    # ---- release version gate (V4.1.0 incident regression) --------------
+    check("make_version_json refuses to rename Setup.exe (no re-labelling)",
+          "installer name mismatch" in read("tools/make_version_json.py"))
+    check("release version gate script exists",
+          os.path.isfile(os.path.join(_ROOT, "tools", "release_version_check.py")))
+    check("release runs the version gate before publishing",
+          "release_version_check.py" in release and "Verify artifacts match" in release)
+    check("release checks build job conclusion, not just run conclusion",
+          "build_job_conclusion" in release and 'select(.name == "build")' in release)
+    check("skipped build skips release gracefully (no failure noise)",
+          "should_publish" in release and "needs: gate" in release
+          and "guard deferred" in release)
+    check("release fails hard when artifact download fails",
+          "artifact download failed" in release and "exit 1" in release)
+    check("build-info records the commit SHA",
+          "commit" in read("tools/make_build_info.py") and "GITHUB_SHA" in read("tools/make_build_info.py"))
+    check("installer declares explicit version info",
+          "VersionInfoVersion" in iss and "VersionInfoProductVersion" in iss)
+    check("installer deletes the main exe on upgrade",
+          "InstallDelete" in iss and "MyAppExeName" in iss.split("[InstallDelete]")[1])
+
     print("\n" + "=" * 60)
     if failed:
         print(f"{len(failed)} FAILED: {failed}")

@@ -200,6 +200,29 @@ jobs:
           Compress-Archive -Path dist\ClassManageSystem\* `
             -DestinationPath "dist\ClassManageSystem-${{ steps.version.outputs.value }}-portable.zip" -Force
 
+      - name: Assert artifacts match this version
+        # 构建端闸门：产物名与包内 build-info 必须与本提交的 VERSION/commit 一致，
+        # 不让旧名字/旧版本产物进入 artifact（与 release 端闸门双重保险）。
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.value }}"
+          $setup = Get-ChildItem dist\*Setup.exe
+          if (-not $setup -or $setup.Count -ne 1) { throw "expected exactly one Setup.exe" }
+          if ($setup[0].Name -ne "ClassManageSystem-$ver-Setup.exe") {
+            throw "Setup.exe name mismatch: $($setup[0].Name) != ClassManageSystem-$ver-Setup.exe"
+          }
+          $zip = Get-ChildItem dist\*portable.zip
+          if (-not $zip -or $zip.Count -ne 1) { throw "expected exactly one portable.zip" }
+          if ($zip[0].Name -ne "ClassManageSystem-$ver-portable.zip") {
+            throw "portable name mismatch: $($zip[0].Name) != ClassManageSystem-$ver-portable.zip"
+          }
+          # 包内 build-info.txt 必须存在且版本正确（在 _internal 下）
+          $bi = "dist\ClassManageSystem\_internal\build-info.txt"
+          if (-not (Test-Path $bi)) { throw "build-info.txt missing in onedir output" }
+          $data = Get-Content $bi -Raw | ConvertFrom-Json
+          if ($data.version -ne $ver) { throw "build-info version $($data.version) != $ver" }
+          "artifacts match version $ver"
+
       - name: Show checksums
         shell: pwsh
         run: |

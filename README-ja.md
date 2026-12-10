@@ -22,7 +22,7 @@
 
 # ClassManageSystem — 日本語版
 
-![version](https://img.shields.io/badge/version-4.1.0-blue)
+![version](https://img.shields.io/badge/version-4.1.1-blue)
 ![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
 教室向けのランダム指名・グループ得点管理ツールです。Windows と macOS 用のバイナリを提供します（Linux 版はありません）。
@@ -205,7 +205,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 
 ### 実行可能版のダウンロード
 
-現在のバージョンは **4.1**（`namepicker/about_dialog.py` の `VERSION = "4.1.0"`）です。
+現在のバージョンは **4.1.1**（`namepicker/about_dialog.py` の `VERSION = "4.1.1"`）です。
 
 **GitHub Releases** からダウンロードしてください（未公開の場合は[パッケージング](#ja-packaging)を参照して自分でビルド）。
 

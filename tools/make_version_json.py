@@ -80,10 +80,20 @@ def main() -> int:
         if not key or key in assets:
             continue
         target = canonical_name(VERSION, path)
-        if os.path.basename(path) != target:
+        name = os.path.basename(path)
+        if name != target:
+            # Setup.exe 绝不能改名洗白：一个旧版本的 exe 改名成新版本号后，
+            # 字节没变却拿到了新版本的 sha256 背书，更新器会永远认为"已是最新"。
+            # 安装包名必须由构建步骤（ISCC /DMyAppVersion）产出，不在这里补。
+            if name.lower().endswith("setup.exe"):
+                print(f"[FAIL] installer name mismatch: {name} != {target}")
+                print("       the build must produce the correctly named Setup.exe;")
+                print("       refusing to rename (would re-label old bytes as a new version)")
+                return 1
+            # dmg / macos.zip 允许规范化（hdiutil 会产出带引号的名字）
             safe = os.path.join(os.path.dirname(os.path.abspath(path)), target)
             os.replace(path, safe)
-            print(f"[i] renamed asset: {os.path.basename(path)} -> {target}")
+            print(f"[i] renamed asset: {name} -> {target}")
             path = safe
         assets[key] = os.path.basename(path)
         sums[key] = sha256(path)

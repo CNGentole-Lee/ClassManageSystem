@@ -47,6 +47,11 @@ OutputBaseFilename=ClassManageSystem-{#MyAppVersion}-Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; 安装包的版本元数据也要显式绑定 /DMyAppVersion，避免 Inno 从主 EXE 的
+; 内嵌资源推断出旧版本（V4.1.0 事故里主 EXE 就是旧的 4.0.0）。
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoProductVersion={#MyAppVersion}.0
+VersionInfoTextVersion={#MyAppVersion}
 SetupIconFile={#SourcePath}\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 LicenseFile={#RepoRoot}\LICENSE
@@ -68,6 +73,9 @@ RestartApplications=no
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 Type: filesandordirs; Name: "{app}\native"
+; 主 EXE 也必须纳入全量替换：旧进程若仍锁着它，Inno 会跳过覆盖，
+; 结果 _internal 是新版、主 EXE 还是旧版（版本号/资源对不上）。
+Type: files; Name: "{app}\{#MyAppExeName}"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
