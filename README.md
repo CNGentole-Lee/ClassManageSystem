@@ -45,7 +45,7 @@
 </p>
 
 <p align="center">
-  <sub>本页中英双语 · This page is bilingual — 点上方徽章切换 / use the badges above to switch · 日本語版另见 README-ja.md（AI 生成未审核；**与英文有出入或歧义时一律以英文为准** / if in doubt, the English version wins）</sub>
+  <sub>本页中英双语 · This page is bilingual — 点上方徽章切换 / use the badges above to switch · 日本語版另见 README-ja.md（AI 生成未审核；<b>与英文有出入或歧义时一律以英文为准</b> / if in doubt, the English version wins）</sub>
 </p>
 
 ---
