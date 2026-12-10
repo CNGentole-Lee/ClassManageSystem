@@ -105,52 +105,41 @@ def shot_floating_ball(app) -> None:
     ball.show()
     process(app, 300)
 
-    # 逻辑尺寸保持 720×240；物理画布按 DPR 放大（4K 方案），
-    # painter.scale(DPR) 让下面的坐标/字体都按逻辑值书写即可。
+    # 4K 高清画法：直接在物理像素坐标上画（坐标/字号都乘 S）。
+    # 千万不要同时 setDevicePixelRatio + painter.scale —— 两者叠加会让
+    # drawImage 二次缩放，内容被推出画布，得到一张纯白图（踩过坑）。
     lw, lh = 720, 240
-    dpr = QGuiApplication.primaryScreen().devicePixelRatio()
-    w, h = int(lw * dpr), int(lh * dpr)
-    canvas = QImage(w, h, QImage.Format_ARGB32)
-    canvas.setDevicePixelRatio(dpr)
-    dark = theme.is_dark()
-    canvas.fill(QColor(28, 30, 34) if dark else QColor(246, 247, 249))
-    painter = QPainter(canvas)
-    painter.scale(dpr, dpr)
-    painter.setPen(QColor(70, 74, 82) if dark else QColor(206, 210, 216))
-    painter.drawLine(0, 26, lw, 26)                   # 屏幕右边缘
-    painter.setPen(QColor(226, 230, 236) if dark else QColor(120, 126, 136))
-    painter.setFont(theme.font(13))
-    painter.drawText(26, 66, i18n.tr("悬浮球：50×50，默认贴在屏幕右侧边缘",
-                                    "Floating ball: 50x50, docked to the right screen edge",
-                                    "フローティングボール：50×50、画面右端に常駐"))
-    painter.setFont(theme.font(12))
-    painter.setPen(QColor(168, 176, 186) if dark else QColor(140, 146, 156))
-    painter.drawText(26, 108, i18n.tr("双击 = 抽 1 人", "Double-click = draw one name",
-                                     "ダブルクリック = 1 人抽選"))
-    painter.drawText(26, 138, i18n.tr("右键 = 连抽 2~10 人 · 积分管理 · 打开管理面板",
-                                     "Right-click = draw 2-10 · points · open panel",
-                                     "右クリック = 連続抽選 2〜10 人 · ポイント · 管理パネル"))
-    painter.drawText(26, 186, i18n.tr("始终置顶、不抢焦点，可在 PPT 全屏放映时操作",
-                                     "Always on top, never steals focus, works over full-screen slides",
-                                     "常に最前面・フォーカスを奪わず、PPT 全画面でも操作可"))
-    painter.setPen(QColor(70, 74, 82) if dark else QColor(206, 210, 216))
-    painter.drawLine(26, 204, lw - 26, 204)
-    painter.end()
-
-    # ball.grab() 在 DPR=4 下已是 4x 像素；按逻辑矩形贴到 4x 画布上，
-    # Qt 会按 pixmap 自身 DPR 正确绘制，不会二次放大。
-    ball_pix = ball.grab()
+    s = int(QGuiApplication.primaryScreen().devicePixelRatio())
+    w, h = lw * s, lh * s
     final = QImage(w, h, QImage.Format_ARGB32)
-    final.setDevicePixelRatio(dpr)
-    final.fill(Qt.transparent)
-    compose = QPainter(final)
-    compose.scale(dpr, dpr)
-    compose.drawImage(0, 0, canvas)
-    compose.drawPixmap(QRectF(lw - ball.width() / dpr - 12,
-                              (lh - ball.height() / dpr) / 2 - 6,
-                              ball.width() / dpr, ball.height() / dpr),
-                       ball_pix, QRectF(0, 0, ball_pix.width(), ball_pix.height()))
-    compose.end()
+    dark = theme.is_dark()
+    final.fill(QColor(28, 30, 34) if dark else QColor(246, 247, 249))
+    p = QPainter(final)
+    p.setPen(QColor(70, 74, 82) if dark else QColor(206, 210, 216))
+    p.drawLine(0, 26 * s, w, 26 * s)                   # 屏幕右边缘
+    p.setPen(QColor(226, 230, 236) if dark else QColor(120, 126, 136))
+    f = theme.font(13); f.setPixelSize(13 * s); p.setFont(f)
+    p.drawText(26 * s, 66 * s, i18n.tr("悬浮球：50×50，默认贴在屏幕右侧边缘",
+                                      "Floating ball: 50x50, docked to the right screen edge",
+                                      "フローティングボール：50×50、画面右端に常駐"))
+    f = theme.font(12); f.setPixelSize(12 * s); p.setFont(f)
+    p.setPen(QColor(168, 176, 186) if dark else QColor(140, 146, 156))
+    p.drawText(26 * s, 108 * s, i18n.tr("双击 = 抽 1 人", "Double-click = draw one name",
+                                       "ダブルクリック = 1 人抽選"))
+    p.drawText(26 * s, 138 * s, i18n.tr("右键 = 连抽 2~10 人 · 积分管理 · 打开管理面板",
+                                       "Right-click = draw 2-10 · points · open panel",
+                                       "右クリック = 連続抽選 2〜10 人 · ポイント · 管理パネル"))
+    p.drawText(26 * s, 186 * s, i18n.tr("始终置顶、不抢焦点，可在 PPT 全屏放映时操作",
+                                       "Always on top, never steals focus, works over full-screen slides",
+                                       "常に最前面・フォーカスを奪わず、PPT 全画面でも操作可"))
+    p.setPen(QColor(70, 74, 82) if dark else QColor(206, 210, 216))
+    p.drawLine(26 * s, 204 * s, w - 26 * s, 204 * s)
+
+    # ball.grab() 在 DPR=s 下是 s 倍像素；去掉 pixmap 的 DPR 后按物理像素贴。
+    ball_img = ball.grab().toImage()
+    ball_img.setDevicePixelRatio(1)
+    p.drawImage(w - ball_img.width() - 12 * s, (h - ball_img.height()) // 2, ball_img)
+    p.end()
 
     name = f"floating-ball{SUFFIX}.png"
     path = os.path.join(OUT_DIR, name)
