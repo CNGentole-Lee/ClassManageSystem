@@ -32,6 +32,12 @@ def main() -> int:
         build = (os.environ.get("CLASSMANAGE_BUILD")
                  or datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
         info = {"version": app_version(), "build": build}
+        # 把构建绑定到具体提交：发布闸门会比对包内 commit 与 release 的 head_sha，
+        # 防止旧 artifact 被改名洗白后当成新版本发布。CI 里由 GITHUB_SHA 提供。
+        commit = (os.environ.get("CLASSMANAGE_COMMIT")
+                  or os.environ.get("GITHUB_SHA", "")).strip()
+        if commit:
+            info["commit"] = commit
     except Exception as exc:                              # noqa: BLE001
         print(f"[FAIL] cannot determine version: {exc}")
         return 1

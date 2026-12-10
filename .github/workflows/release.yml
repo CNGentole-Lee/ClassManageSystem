@@ -32,12 +32,47 @@ permissions:
   actions: read          # 跨运行下载 artifact
 
 jobs:
-  publish:
+  # 发布闸门：判断"触发我的那个构建"是否真的产出了东西。
+  # guard 因美西高峰 / 已打 tag 跳过 build 后，GitHub 仍把整个 run 标成 success
+  # 并触发本 workflow；这里查 build job 的真实结论，skipped 就优雅跳过发布。
+  # 用独立 job + output 是为了让 publish 被"跳过"（灰色）而不是"失败"（红色）——
+  # 高峰期跳过是正常调度，不该产生 failure 噪音。
+  gate:
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        (github.event.workflow_run.event == 'push' ||
         github.event.workflow_run.event == 'schedule'))
+    runs-on: ubuntu-latest
+    outputs:
+      should_publish: ${{ steps.check.outputs.should_publish }}
+    steps:
+      - name: Decide whether to publish
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "manual dispatch; publishing"
+            exit 0
+          fi
+          job=$(gh api "repos/${{ github.repository }}/actions/runs/${TRIGGER_RUN_ID}/jobs" \
+            --jq '.jobs[] | select(.name == "build") | .conclusion // ""' | head -n1)
+          echo "triggering build job conclusion: ${job:-<none>}"
+          if [ "$job" = "success" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::triggering build job is '${job:-skipped}' (guard deferred); skipping release"
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: gate
+    if: needs.gate.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -82,33 +117,45 @@ jobs:
           SHA="${{ steps.meta.outputs.sha }}"
 
           # 两个工作流独立完成：先完成的会先触发 release。
-          # 这里最多等 20 分钟；等不到的那一方就按“缺失”处理，
-          # 绝不让一个平台的失败拖住另一个平台的发布。
+          # 这里最多等 20 分钟；等不到的那一方就按“缺失”处理。
+          #
+          # 重要：workflow_run 的 conclusion 不可信！guard 跳过 build 后，
+          # GitHub 仍把整个 run 标为 success（只有 guard job 成功）。
+          # 必须查该 run 里名为 "build" 的 job 的真实结论，skip 就是没有产物。
           latest() {
             gh run list --repo "${{ github.repository }}" --workflow "$1" \
               --commit "$SHA" --limit 1 \
-              --json databaseId,status,conclusion \
-              --jq '.[0] // {} | "\(.databaseId // "")\t\(.status // "")\t\(.conclusion // "")"'
+              --json databaseId,status --jq '.[0] // {} | "\(.databaseId // "")\t\(.status // "")"'
+          }
+          build_job_conclusion() {
+            # $1 = run id；返回该 run 里 build job 的 conclusion（或 ""）
+            gh api "repos/${{ github.repository }}/actions/runs/$1/jobs" \
+              --jq '.jobs[] | select(.name == "build") | .conclusion // ""' 2>/dev/null | head -n1
           }
 
-          win_id=""; win_ok=false
-          mac_id=""; mac_ok=false
+          win_id=""; win_ok=false; win_status=""; win_job=""
+          mac_id=""; mac_ok=false; mac_status=""; mac_job=""
           for attempt in $(seq 1 40); do
-            IFS=$'\t' read -r w_id w_status w_concl < <(latest build-windows.yml) || true
-            IFS=$'\t' read -r m_id m_status m_concl < <(latest build-macos.yml) || true
+            IFS=$'\t' read -r w_id w_status < <(latest build-windows.yml) || true
+            IFS=$'\t' read -r m_id m_status < <(latest build-macos.yml) || true
 
-            if [ -n "$w_id" ] && [ "$w_concl" = "success" ]; then win_ok=true; fi
-            if [ -n "$m_id" ] && [ "$m_concl" = "success" ]; then mac_ok=true; fi
+            win_job=""; mac_job=""
+            [ -n "$w_id" ] && win_job=$(build_job_conclusion "$w_id")
+            [ -n "$m_id" ] && mac_job=$(build_job_conclusion "$m_id")
+
+            # 只有 build job 真正 success 才算有产物；skipped/failure 都不算。
+            if [ "$win_job" = "success" ]; then win_ok=true; else win_ok=false; fi
+            if [ "$mac_job" = "success" ]; then mac_ok=true; else mac_ok=false; fi
 
             win_done=false; mac_done=false
             [ "$w_status" = "completed" ] && win_done=true
             [ "$m_status" = "completed" ] && mac_done=true
 
             if $win_done && $mac_done; then
-              echo "both builds finished on attempt $attempt"
+              echo "both builds finished on attempt $attempt (win build=$win_job, mac build=$mac_job)"
               break
             fi
-            echo "attempt $attempt/40: windows='${w_status:-none}/${w_concl:-none}' macos='${m_status:-none}/${m_concl:-none}'"
+            echo "attempt $attempt/40: windows='${w_status:-none}/build:${win_job:-none}' macos='${m_status:-none}/build:${mac_job:-none}'"
             sleep 30
           done
 
@@ -142,7 +189,8 @@ jobs:
                  --name ClassManageSystem-windows-x64 --dir artifacts/windows; then
               echo "windows artifact downloaded"
             else
-              echo "::warning::windows artifact download failed (expired?)"
+              echo "::error::windows artifact download failed (expired?)"
+              exit 1
             fi
           fi
 
@@ -152,7 +200,8 @@ jobs:
                  --name ClassManageSystem-macos-arm64 --dir artifacts/macos; then
               echo "macos artifact downloaded"
             else
-              echo "::warning::macos artifact download failed (expired?)"
+              echo "::error::macos artifact download failed (expired?)"
+              exit 1
             fi
           fi
 
@@ -263,6 +312,14 @@ jobs:
             $(find artifacts -maxdepth 2 -type f \
                 \( -name "*Setup.exe" -o -name "*.dmg" -o -name "*macos*.zip" \) | sort)
           cat artifacts/version.json
+
+      - name: Verify artifacts match this version and commit
+        # 发布闸门：任何资产名/包内版本/commit/哈希对不上就硬失败，
+        # 绝不让旧产物被改名洗白后当成新版本发布（V4.1.0 事故的根因）。
+        run: |
+          set -euo pipefail
+          python tools/release_version_check.py --dir artifacts \
+            --commit "${{ steps.meta.outputs.sha }}"
 
       - name: Create or update the release
         env:
