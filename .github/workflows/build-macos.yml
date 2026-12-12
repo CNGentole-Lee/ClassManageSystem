@@ -65,11 +65,17 @@ jobs:
             exit 0
           fi
 
-          # 定时任务：HEAD 已经打过 V* 标签就不再重复构建
-          if [ "$event" = "schedule" ] && git tag --points-at HEAD | grep -q '^V'; then
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "HEAD already tagged; scheduled build skipped"
-            exit 0
+          # 定时任务：当前版本已经发过就不再重复构建。
+          # 旧逻辑只看 "HEAD 有没有 tag"——docs-only 提交没 tag，于是已发布的
+          # 版本会被反复构建、触发 release、最后 failure 发噪音邮件。
+          # 现在按 VERSION 对应的 V-tag 判断：tag 存在即该版本已发，跳过。
+          if [ "$event" = "schedule" ]; then
+            ver=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' namepicker/about_dialog.py | head -n1)
+            if git show-ref --verify --quiet "refs/tags/V${ver}"; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "V${ver} already released; scheduled build skipped"
+              exit 0
+            fi
           fi
 
           echo "build=true" >> "$GITHUB_OUTPUT"

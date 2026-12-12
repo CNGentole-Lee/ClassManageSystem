@@ -47,28 +47,49 @@ jobs:
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Decide whether to publish
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            echo "manual dispatch; publishing"
-            exit 0
+          VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' namepicker/about_dialog.py | head -n1)
+          TAG="V${VER}"
+          SHA="${SHA:-}"
+
+          # 手动 dispatch 也走同一套 tag 校验（避免静默重复发版）。
+          if [ "$EVENT" != "workflow_dispatch" ]; then
+            job=$(gh api "repos/${{ github.repository }}/actions/runs/${TRIGGER_RUN_ID}/jobs" \
+              --jq '.jobs[] | select(.name == "build") | .conclusion // ""' | head -n1)
+            echo "triggering build job conclusion: ${job:-<none>}"
+            if [ "$job" != "success" ]; then
+              echo "::notice::triggering build job is '${job:-skipped}' (guard deferred); skipping release"
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
-          job=$(gh api "repos/${{ github.repository }}/actions/runs/${TRIGGER_RUN_ID}/jobs" \
-            --jq '.jobs[] | select(.name == "build") | .conclusion // ""' | head -n1)
-          echo "triggering build job conclusion: ${job:-<none>}"
-          if [ "$job" = "success" ]; then
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::triggering build job is '${job:-skipped}' (guard deferred); skipping release"
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+
+          # 关键：目标 tag 若已存在且指向别的 commit，说明这个版本已经发过。
+          # 定时构建会在后续 commit（如 docs-only）上反复跑；不在 gate 拦住的话，
+          # publish 要跑到最后的 "Create or update the release" 才 failure，
+          # 每两天发一封失败邮件（纯噪音）。这里提前判定，优雅跳过。
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            tag_sha=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha)
+            if [ -n "$SHA" ] && [ "$tag_sha" != "$SHA" ]; then
+              echo "::notice::$TAG already points to ${tag_sha:0:8} (current build ${SHA:0:8}); version already released, skipping"
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
+
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          echo "gate passed: will publish $TAG"
 
   publish:
     needs: gate
