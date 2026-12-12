@@ -240,6 +240,15 @@ def main() -> int:
         check(f"{spec_label} spec bundles CJK font directory",
               '"resources/fonts")' in spec_text)
 
+    # ---- no release noise from already-released versions (scheduled builds) ---
+    check("release gate skips when tag already points elsewhere",
+          "already points to" in release and "version already released" in release)
+    for label, wf in (("Windows", workflow),
+                      ("macOS", read(".github/workflows/build-macos.yml"))):
+        check(f"{label} guard skips scheduled build for an already-released version",
+              "already released; scheduled build skipped" in wf
+              and "refs/tags/V${ver}" in wf)
+
     print("\n" + "=" * 60)
     if failed:
         print(f"{len(failed)} FAILED: {failed}")
