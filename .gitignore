@@ -242,6 +242,9 @@ startup.log
 # 绝不能从 main 分支 git add -A 误传（会污染主线发布链路）
 win7-legacy/
 
+# 下载工具伴随文件（下载仓库 zip 时留下的 base64 元数据，非项目文件）
+.ClassManageSystem-*.zip.js
+
 # --- 打包配置必须入库 ---
 # 上面的 *.spec 只用于忽略临时试打产生的 spec；Windows 打包配置是项目文件，要提交。
 !packaging/windows/*.spec
