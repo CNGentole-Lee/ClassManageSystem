@@ -238,6 +238,10 @@ startup.log
 # 工作区本地记忆（.workbuddy 目录本身保留在本地，只是不进仓库）
 .workbuddy/
 
+# Win7 老机器适配的独立开发工作区：只在 win7-legacy 分支维护，
+# 绝不能从 main 分支 git add -A 误传（会污染主线发布链路）
+win7-legacy/
+
 # --- 打包配置必须入库 ---
 # 上面的 *.spec 只用于忽略临时试打产生的 spec；Windows 打包配置是项目文件，要提交。
 !packaging/windows/*.spec
