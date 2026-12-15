@@ -76,6 +76,7 @@ class Ledger:
         self._records: list[bytes] = []
         self._head: bytes = GENESIS
         self._loaded = False
+        self._loaded_size = -1
         self._verify_error = ""
         self._verified = False
         self._state: dict | None = None
@@ -91,7 +92,9 @@ class Ledger:
     # --- 读取 ---
 
     def load(self) -> list[bytes]:
-        if self._loaded:
+        # O(1) 缓存失效：链文件大小变了（别的 Ledger 实例写过/外部改过）→ 重读
+        size_now = self._chain_size()
+        if self._loaded and size_now == self._loaded_size:
             return self._records
         records: list[bytes] = []
         try:
@@ -110,6 +113,7 @@ class Ledger:
             raise LedgerError(str(exc)) from exc
         self._records = records
         self._loaded = True
+        self._loaded_size = size_now
         self._legacy = False
         if records and self._has_format_marker():
             # 链存在但重放不了：可能是旧版签名密钥问题，尝试原地重签一次
@@ -348,14 +352,20 @@ class Ledger:
                 meta = json.load(fh)
         except Exception:                          # noqa: BLE001
             return False
-        return int(meta.get("chain_size", -1)) == self._chain_size()
+        if int(meta.get("chain_size", -1)) != self._chain_size():
+            return False
+        # 别的 Ledger 实例写过链：meta.seq 比本实例的 _state 新 → 不走快路径
+        st = self._state
+        if st is None:
+            return False
+        return int(meta.get("seq", -1)) == int(st.get("seq", 0) or 0)
 
     def _write_meta(self) -> None:
         """链写盘之后调用：记录当前链文件大小，供下次 O(1) 信任判断。"""
         try:
             with open(self._meta_path(), "w", encoding="utf-8") as fh:
-                json.dump({"chain_size": self._chain_size(),
-                           "seq": len(self._records)}, fh)
+                seq_now = int((self._state or {}).get("seq", 0)) or len(self._records)
+                json.dump({"chain_size": self._chain_size(), "seq": seq_now}, fh)
         except OSError:
             pass
 
@@ -725,6 +735,7 @@ class Ledger:
 
         if self._loaded:
             self._records.append(record)
+            self._loaded_size = self._chain_size()
         else:
             # 快路径未加载全链：保持未加载，下次 verify 时一次性读入
             self._records = []
