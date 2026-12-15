@@ -263,6 +263,8 @@ win7-legacy/
 
 # 原生模块：只发布二进制与许可协议，源码不进仓库
 native/src/
+# native/ 下只有 cmd_sign / cmd_verify 二进制入库；
+native/build_*.sh
 native/build/
 native/third_party/
 native/*.c
@@ -274,7 +276,6 @@ native/CMakeLists.txt
 # 旧版单二进制（已被 cmd_sign / cmd_verify 取代）
 native/cmd_native
 native/cmd_native.exe
-native/build_*.sh
 # 注意：发布用的二进制（cmd_sign / cmd_verify 及其 .exe）与 native/LICENSE 要提交，供 CI 打包
 
 # 运行时数据（事件链、备份、日志）：不进仓库
@@ -304,3 +305,9 @@ native_副本*/
 
 # 打包时生成（tools/make_build_info.py）
 build-info.txt
+
+# 用户导入的花名册：根目录 *.txt 一律忽略，避免真实名单被提交。
+# 例外：默认 1-99 纯数字名单 names.txt，以及依赖清单 requirements.txt。
+/*.txt
+!/names.txt
+!/requirements.txt

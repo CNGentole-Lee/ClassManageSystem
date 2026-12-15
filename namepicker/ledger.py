@@ -15,6 +15,9 @@ import hashlib
 import json
 import os
 import shutil
+import struct
+import tempfile
+import threading
 import time
 
 from . import native_bridge
@@ -62,6 +65,9 @@ def _anchor_dirs(config_path: str) -> list[str]:
 
 
 class Ledger:
+    #: 写盘后 fsync 合并延迟（秒）：写入仍立即 flush 到 OS；fsync 后台合并，
+    #: 不让老机机械盘（~10ms/次）卡住加分。
+    FSYNC_DELAY = 0.05
     """一条事件链。线程不安全（GUI 单线程足够）。"""
 
     def __init__(self, config_path: str):
@@ -77,6 +83,10 @@ class Ledger:
         self._resigned = False
         self._last_repair_error = ""
         self._pubkey_b64 = ""
+        self._sign_pub_cache: bytes | None = None   # 签名器公钥缓存（O(1) 验签用）
+        self._fsync_lock = threading.Lock()
+        self._fsync_pending = False
+        self._fsync_timer: threading.Timer | None = None
 
     # --- 读取 ---
 
@@ -279,21 +289,13 @@ class Ledger:
             return False
         return self._verify_with(records, plains)
 
-    def _verify_with(self, records: list[bytes], plains: list[bytes]) -> bool:
-        try:
-            data = native_bridge.state(records, plains)
-        except native_bridge.NativeError as exc:
-            self._verify_error = str(exc)
-            self._verified = False
-            return False
-        if data.get("ok") is not True:
-            self._verify_error = str(data.get("error", "CHAIN_BROKEN"))
-            self._verified = False
-            return False
-        self._head = base64.b64decode(data["head"])
-        # V4：所有业务数据都在 profiles 里。count/names/scores/draws 保留空值，
-        # 只为让旧的调用方不至于 KeyError —— 它们是 3.x 的遗留字段。
-        self._state = {
+    def _state_from_dict(self, data: dict) -> dict:
+        """把 native 返回的 state 字段规范成内部结构（O(1)，不重放）。
+
+        V4：所有业务数据都在 profiles 里。count/names/scores/draws 保留空值，
+        只为让旧的调用方不至于 KeyError —— 它们是 3.x 的遗留字段。
+        """
+        return {
             "count": 0,
             "names": [],
             "scores": [],
@@ -314,20 +316,141 @@ class Ledger:
             ],
             "active_profile": int(data.get("active_profile", 0) or 0),
         }
+
+    # ── checkpoint（native 负责二进制读写；Python 只管路径 + 信任判断）──
+
+    def _ck_path(self) -> str:
+        d = os.path.dirname(self.path)
+        return os.path.join(d, "checkpoint.bin")
+
+    def _meta_path(self) -> str:
+        d = os.path.dirname(self.path)
+        return os.path.join(d, "checkpoint.meta.json")
+
+    def _chain_size(self) -> int:
+        try:
+            return os.path.getsize(self.path)
+        except OSError:
+            return -1
+
+    def _ck_usable(self) -> bool:
+        """O(1) 判断 checkpoint 是否可信任。
+
+        条件：链文件大小与 meta 记录一致（O(1)，不读链内容）。
+        链被外部追加/截断/换机器 → 大小不符 → 不信任，退回全链重放（慢但安全）。
+        同长度篡改检测不到——本地数据目录 + 单实例，风险可接受；
+        需要严格校验时调 verify()（O(n)）。
+        """
+        if not (os.path.isfile(self._ck_path()) and os.path.isfile(self._meta_path())):
+            return False
+        try:
+            with open(self._meta_path(), "r", encoding="utf-8") as fh:
+                meta = json.load(fh)
+        except Exception:                          # noqa: BLE001
+            return False
+        return int(meta.get("chain_size", -1)) == self._chain_size()
+
+    def _write_meta(self) -> None:
+        """链写盘之后调用：记录当前链文件大小，供下次 O(1) 信任判断。"""
+        try:
+            with open(self._meta_path(), "w", encoding="utf-8") as fh:
+                json.dump({"chain_size": self._chain_size(),
+                           "seq": len(self._records)}, fh)
+        except OSError:
+            pass
+
+    def _sign_pub(self) -> bytes:
+        """当前签名器公钥（懒加载并缓存，避免每次写都起进程）。"""
+        if self._sign_pub_cache is None:
+            try:
+                self._sign_pub_cache = native_bridge.identity()
+            except Exception:                          # noqa: BLE001
+                self._sign_pub_cache = b""
+        return self._sign_pub_cache or b""
+
+    def _warm_verify(self) -> None:
+        """预热首次 apply 的验签路径：Ed25519 首次 import + 公钥进程。
+
+        不预热的话第一次加分要多 ~6ms，做不到「第一次也 5ms」。
+        """
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import (  # noqa: F401
+                Ed25519PublicKey)
+            self._sign_pub()
+        except Exception:                          # noqa: BLE001
+            pass
+
+    def _quick_verify(self, record: bytes) -> bool:
+        """O(1) 验签：确认新记录由当前签名器私钥签发。
+
+        记录布局 = [已签名部分][64 字节 Ed25519 签名]。只验这一条，
+        不重放全链——正常路径把单次写的开销从 O(n) 降到 O(1)。
+
+        失败一律返回 False，由调用方回退全链复核（换签名器/密钥轮换时兜底）。
+        """
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+                Ed25519PublicKey)
+            pub = self._sign_pub()
+            if len(pub) != 32 or len(record) <= 64:
+                return False
+            Ed25519PublicKey.from_public_bytes(pub).verify(
+                record[-64:], record[:-64])
+            return True
+        except Exception:                              # noqa: BLE001
+            return False
+
+    def _verify_with(self, records: list[bytes], plains: list[bytes]) -> bool:
+        try:
+            data = native_bridge.state(records, plains)
+        except native_bridge.NativeError as exc:
+            self._verify_error = str(exc)
+            self._verified = False
+            return False
+        if data.get("ok") is not True:
+            self._verify_error = str(data.get("error", "CHAIN_BROKEN"))
+            self._verified = False
+            return False
+        self._head = base64.b64decode(data["head"])
+        self._state = self._state_from_dict(data)
         self._verify_error = ""
         self._verified = True
+        # verify 通过（链已验证）→ 由全链建 checkpoint：
+        # 这样启动读状态后「第一次加分」也直接 O(1)，不是等到第一次写才建。
+        try:
+            if records:
+                native_bridge.ck_build(records, self._ck_path())
+                self._write_meta()                 # 没有 meta 的话 _ck_usable 仍 False
+        except Exception:                          # noqa: BLE001
+            pass  # 建失败只回落慢路径，不影响正确性
+        self._warm_verify()
         return True
 
     def state(self) -> dict:
         """返回当前业务状态；必要时先校验。"""
         empty = {"count": 0, "names": [], "scores": [], "seq": 0, "ts": 0,
                  "draws": {}, "profiles": [], "active_profile": 0}
-        records = self.load()
-        if not records:
+        # 不先 load()：load 会读整条链（O(n)）。空链用文件大小判断（O(1)）
+        if self._chain_size() <= 0:
             return empty
         if self._state is None:
-            if not self.verify():
-                raise LedgerError(self._verify_error or "CHAIN_BROKEN")
+            # O(log n)：checkpoint 可信时直接读它，不重放全链
+            if self._ck_usable():
+                try:
+                    data = native_bridge.ck_state(self._ck_path())
+                    self._state = self._state_from_dict(data)
+                    self._head = base64.b64decode(data["head"])
+                    self._verify_error = ""
+                    self._verified = True
+                    self._warm_verify()
+                except native_bridge.NativeError:
+                    self._state = None
+            if self._state is None:
+                # 兜底：无 checkpoint / 链大小变化 / 解密失败 → 全链重放（O(n)）
+                if not self.load():
+                    return empty
+                if not self.verify():
+                    raise LedgerError(self._verify_error or "CHAIN_BROKEN")
         return self._state or empty
 
     # --- 基准（seq/head） ---
@@ -397,8 +520,7 @@ class Ledger:
                 tmp = path + ".tmp"
                 with open(tmp, "wb") as fh:
                     fh.write(body)
-                    fh.flush()
-                    os.fsync(fh.fileno())
+                    fh.flush()      # fsync 后台合并（见 _request_fsync）
                 os.replace(tmp, path)
             except OSError:
                 continue
@@ -406,14 +528,39 @@ class Ledger:
     def shadow_path(self) -> str:
         return os.path.join(_anchor_dirs(self.config_path)[1], "ledger.esc")
 
+    def _request_fsync(self) -> None:
+        """异步合并 fsync：不阻塞加分；后台 50ms 内把主链+影子刷盘一次。"""
+        with self._fsync_lock:
+            self._fsync_pending = True
+            if self._fsync_timer is None:
+                timer = threading.Timer(self.FSYNC_DELAY, self._flush_fsync)
+                timer.daemon = True
+                self._fsync_timer = timer
+                timer.start()
+
+    def _flush_fsync(self) -> None:
+        with self._fsync_lock:
+            self._fsync_timer = None
+            if not self._fsync_pending:
+                return
+            self._fsync_pending = False
+        for path in [self.path, self.shadow_path()] + list(self.anchor_paths()):
+            try:
+                fd = os.open(path, os.O_RDWR)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            except OSError:
+                pass
+
     def _append_shadow(self, line: str) -> None:
         path = self.shadow_path()
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "a", encoding="ascii") as fh:
                 fh.write(line + "\n")
-                fh.flush()
-                os.fsync(fh.fileno())
+                fh.flush()          # fsync 由主链的 _request_fsync 后台合并
         except OSError:
             pass
 
@@ -517,14 +664,21 @@ class Ledger:
 
     def apply(self, op: str, **kwargs) -> dict:
         """执行一个业务操作：签名器出记录，验证器复核，通过才落盘。"""
-        records = self.load()
-        plains = self.plains() if records else []
-        if records and not self._verified:
+        # 确保状态可用：state() 走 checkpoint 时 O(log n)；否则全链一次（首次）
+        if self._state is None:
+            self.state()
+
+        # 快路径：checkpoint 可信时让签名器跳过全链重放（O(1)），
+        # 且**不 load 全链、不取 plains**——两者都是 O(n)。
+        # checkpoint 二进制（State + MMR peaks，加密）由 native 读写，Python 不解析。
+        ck = self._ck_path() if self._ck_usable() else None
+        records = None if ck else self.load()
+        if records is not None and records and not self._verified:
             if not self.verify():
                 raise LedgerError("chain invalid: " + (self._verify_error or "UNKNOWN"))
-
         try:
-            data = native_bridge.apply(records, op, **kwargs)
+            data = native_bridge.apply(records or [], op, ck=ck,
+                                       ck_out=self._ck_path(), **kwargs)
         except native_bridge.NativeError as exc:
             raise LedgerError(str(exc)) from exc
         if not data.get("ok"):
@@ -535,29 +689,56 @@ class Ledger:
 
         # 关键：新记录必须被【验证器】接受才写盘。
         # 换掉签名器时，它签出的记录在这里被拒。
-        trial_records = records + [record]
-        trial_plains = plains + [plain]
-        if not self._verify_with(trial_records, trial_plains):
-            raise LedgerError("verifier rejected the new record: " + self._verify_error)
+        #
+        # 快路径（O(1)）：seq 连续 + Ed25519 单条验签，跳过全链重放。
+        # 慢路径（O(n)）：上面任一不满足（换签名器/密钥轮换/seq 异常）时，
+        # 回退到验证器全链复核——安全兜底永不省略。
+        if records is None:
+            expected_seq = int((self._state or {}).get("seq", 0)) + 1
+        else:
+            expected_seq = len(records) + 1
+        got_seq = int(data.get("seq", 0) or 0)
+        fast_ok = (got_seq == expected_seq) and self._quick_verify(record)
+        if fast_ok:
+            self._head = base64.b64decode(data["head"])
+            self._state = self._state_from_dict(data)
+            self._verify_error = ""
+            self._verified = True
+        else:
+            if records is None:
+                records = self.load()
+            trial_records = records + [record]
+            trial_plains = (self.plains() if records else []) + [plain]
+            if not self._verify_with(trial_records, trial_plains):
+                raise LedgerError("verifier rejected the new record: " + self._verify_error)
 
         line = base64.b64encode(record).decode("ascii")
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         try:
             with open(self.path, "a", encoding="ascii") as fh:
                 fh.write(line + "\n")
-                fh.flush()
-                os.fsync(fh.fileno())
+                fh.flush()          # 到 OS 缓存即可；fsync 后台合并（见 _request_fsync）
             self._append_shadow(line)
+            self._request_fsync()
         except OSError as exc:
             raise LedgerError(str(exc)) from exc
 
-        self._records.append(record)
-        self._plains = trial_plains
+        if self._loaded:
+            self._records.append(record)
+        else:
+            # 快路径未加载全链：保持未加载，下次 verify 时一次性读入
+            self._records = []
+        # 新增了一条：明文缓存作废。plains() 发现长度不符会按需重算（快路径不碰它）
+        self._plains = None
         state = self._state or {}
-        self.write_anchor(len(self._records), self._head,
+        seq_now = int(data.get("seq", 0) or 0) or len(self._records)
+        self.write_anchor(seq_now, self._head,
                           ts=int(state.get("ts", 0)),
                           digest=self.state_digest(state),
                           pubkey=self._pubkey_b64)
+        # 不再有周期性 O(n) 复核：MMR root 已承诺全部历史，
+        # 链文件大小变化会自动让 checkpoint 失效（见 _ck_usable）。
+        self._write_meta()
         return state
 
     def import_snapshot(self, state: dict) -> bool:

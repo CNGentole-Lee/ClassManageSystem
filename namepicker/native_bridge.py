@@ -12,11 +12,13 @@
 
 from __future__ import annotations
 
+import atexit
 import base64
 import json
 import os
 import subprocess
 import sys
+import threading
 
 #: 与 native 侧的 PROTOCOL 对应；不一致时只警告，不阻断
 EXPECTED_PROTOCOL = 1
@@ -85,8 +87,112 @@ def _peer_args(role: str) -> list[str]:
         return []
 
 
-def _run(args: list[str], stdin_text: str | None = None, timeout: float = 20.0,
-         role: str = "sign") -> dict:
+def _parse_response(out: str) -> dict:
+    """解析 native 输出的一行 JSON（命令行与常驻模式共用）。"""
+    out = (out or "").strip()
+    try:
+        data = json.loads(out.splitlines()[-1]) if out else {}
+    except (ValueError, IndexError) as exc:
+        raise NativeError(f"bad json: {out[:200]!r}") from exc
+    if not isinstance(data, dict):
+        raise NativeError("bad json shape")
+    if data.get("ok") is True:
+        proto = data.get("protocol")
+        if proto is not None and int(proto) != EXPECTED_PROTOCOL:
+            raise NativeError(f"protocol mismatch: native={proto} app={EXPECTED_PROTOCOL}")
+        return data
+    code = data.get("error", "UNKNOWN")
+    if code in ("BAD_FP", "BAD_USAGE"):
+        raise NativeError(f"native rejected arguments: {code}")
+    return data
+
+
+#: 常驻 native 进程（serve 模式）：省掉每次操作的 fork/exec（~2.2ms）。
+#: CM_NATIVE_SERVE=0 可强制退回一次性调用（排障用）。
+_SERVE_ENABLED = os.environ.get("CM_NATIVE_SERVE", "1") != "0"
+
+
+class _Server:
+    """一个常驻 native 进程：stdin/stdout 长连接，请求串行。
+
+    协议（native/src/main.cpp serve_loop）：
+      请求：argv 用 0x1F 连接 + 换行；数据行数 N；N 行 stdin 数据
+      响应：一行 JSON
+    """
+
+    def __init__(self, role: str):
+        exe = native_path(role)
+        kwargs = {}
+        if sys.platform == "win32":
+            kwargs["creationflags"] = _CREATE_NO_WINDOW
+        self.proc = subprocess.Popen(
+            [exe, "serve"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8", bufsize=1,
+            **kwargs)
+        self.lock = threading.Lock()
+
+    def call(self, args: list[str], stdin_text: str) -> dict:
+        lines = stdin_text.splitlines() if stdin_text else []
+        req = "\x1f".join(args) + "\n" + str(len(lines)) + "\n"
+        if lines:
+            req += "\n".join(lines) + "\n"
+        with self.lock:
+            if self.proc.poll() is not None:
+                raise NativeError("server exited")
+            self.proc.stdin.write(req)
+            self.proc.stdin.flush()
+            out = self.proc.stdout.readline()
+        if not out:
+            raise NativeError("server closed")
+        return _parse_response(out)
+
+    def close(self) -> None:
+        try:
+            self.proc.stdin.write("__QUIT__\n")
+            self.proc.stdin.flush()
+            self.proc.wait(timeout=1)
+        except Exception:                          # noqa: BLE001
+            try:
+                self.proc.kill()
+            except Exception:                      # noqa: BLE001
+                pass
+
+
+_servers: dict[str, _Server] = {}
+_servers_lock = threading.Lock()
+
+
+def _get_server(role: str) -> _Server:
+    with _servers_lock:
+        srv = _servers.get(role)
+        if srv is None:
+            srv = _Server(role)
+            _servers[role] = srv
+        return srv
+
+
+def _drop_server(role: str) -> None:
+    with _servers_lock:
+        srv = _servers.pop(role, None)
+    if srv is not None:
+        try:
+            srv.close()
+        except Exception:                          # noqa: BLE001
+            pass
+
+
+def _shutdown_servers() -> None:
+    for r in list(_servers):
+        _drop_server(r)
+
+
+atexit.register(_shutdown_servers)
+
+
+def _run_once(args: list[str], stdin_text: str | None, timeout: float,
+              role: str) -> dict:
     exe = native_path(role)
     kwargs = {}
     if sys.platform == "win32":
@@ -105,23 +211,18 @@ def _run(args: list[str], stdin_text: str | None = None, timeout: float = 20.0,
         raise NativeError(f"timeout after {timeout}s") from exc
     except OSError as exc:
         raise NativeError(str(exc)) from exc
+    return _parse_response(proc.stdout or "")
 
-    out = (proc.stdout or "").strip()
-    try:
-        data = json.loads(out.splitlines()[-1]) if out else {}
-    except (ValueError, IndexError) as exc:
-        raise NativeError(f"bad json: {out[:200]!r}") from exc
-    if not isinstance(data, dict):
-        raise NativeError("bad json shape")
-    if data.get("ok") is True:
-        proto = data.get("protocol")
-        if proto is not None and int(proto) != EXPECTED_PROTOCOL:
-            raise NativeError(f"protocol mismatch: native={proto} app={EXPECTED_PROTOCOL}")
-        return data
-    code = data.get("error", "UNKNOWN")
-    if code in ("BAD_FP", "BAD_USAGE"):
-        raise NativeError(f"native rejected arguments: {code}")
-    return data
+
+def _run(args: list[str], stdin_text: str | None = None, timeout: float = 20.0,
+         role: str = "sign") -> dict:
+    # 常驻优先；进程死了/协议错 → 丢弃重建并回退一次性（安全兜底）
+    if _SERVE_ENABLED:
+        try:
+            return _get_server(role).call(args, stdin_text or "")
+        except Exception:                          # noqa: BLE001
+            _drop_server(role)
+    return _run_once(args, stdin_text, timeout, role)
 
 
 _fp_cache: str | None = None
@@ -164,18 +265,55 @@ def state(records: list[bytes], plains: list[bytes]) -> dict:
                 stdin_text=pairs, timeout=30, role="verify")
 
 
-def apply(records: list[bytes], op: str, **kwargs) -> dict:
+def apply(records: list[bytes], op: str, ck: str | None = None,
+          ck_out: str | None = None, **kwargs) -> dict:
     """让【签名器】执行操作；返回 record/plain/state。
 
     签名器只负责产生签名数据；是否采纳由验证器复核（见 ledger）。
+
+    ck：可选的 checkpoint 输入。给了它，签名器从该状态 + MMR peaks 继续，
+        **跳过全链重放**（O(1) 写）；records 也就没必要传（stdin 留空）。
+    ck_out：写新 checkpoint（加密，含 State + MMR peaks + seq/head/ts）。
+        格式只有 native 一份实现，Python 不解析二进制。
     """
     args = ["apply", "--fp", fingerprint(), "--op", op] + _peer_args("sign")
+    if ck:
+        args += ["--ck", ck]
+    if ck_out:
+        args += ["--ck-out", ck_out]
     for key, value in kwargs.items():
         args += ["--" + key.replace("_", "-"), str(value)]
-    lines = "\n".join(base64.b64encode(r).decode("ascii") for r in records)
+    lines = "" if ck else "\n".join(
+        base64.b64encode(r).decode("ascii") for r in records)
     data = _run(args, stdin_text=lines, timeout=30, role="sign")
     if data.get("ok") is not True:
         raise NativeError(str(data.get("error", "APPLY_FAILED")))
+    return data
+
+
+def ck_build(records: list[bytes], ck_out: str) -> dict:
+    """由全链构建 checkpoint（native 重放 + 写加密文件）。
+
+    启动 verify 通过后调用：之后第一次 apply 就能走 checkpoint 快路径。
+    """
+    args = ["ck-build", "--fp", fingerprint(), "--ck-out", ck_out] + _peer_args("sign")
+    lines = "\n".join(base64.b64encode(r).decode("ascii") for r in records)
+    data = _run(args, stdin_text=lines, timeout=30, role="sign")
+    if data.get("ok") is not True:
+        raise NativeError(str(data.get("error", "CKP_BUILD")))
+    return data
+
+
+def ck_state(ck_path: str) -> dict:
+    """从加密 checkpoint 直接读状态（O(log n) + State，不重放全链）。
+
+    只能由签名器提供（它持有 master 解密 checkpoint）。可信性由调用方
+    （ledger）通过「链文件大小 == meta 记录」保证。
+    """
+    args = ["ck-state", "--fp", fingerprint(), "--ck", ck_path] + _peer_args("sign")
+    data = _run(args, timeout=10, role="sign")
+    if data.get("ok") is not True:
+        raise NativeError(str(data.get("error", "BAD_CHECKPOINT")))
     return data
 
 
