@@ -125,11 +125,12 @@ class _Server:
         kwargs = {}
         if sys.platform == "win32":
             kwargs["creationflags"] = _CREATE_NO_WINDOW
+        # bytes 管道（不用 text=True）：Windows 文本模式会把 \n 写成 \r\n，
+        # 协议行尾多出 \r → argv/参数带 \r → serve 请求错乱。
         self.proc = subprocess.Popen(
             [exe, "serve"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True, encoding="utf-8", bufsize=1,
+            stderr=subprocess.DEVNULL, bufsize=0,
             **kwargs)
         self.lock = threading.Lock()
 
@@ -138,19 +139,20 @@ class _Server:
         req = "\x1f".join(args) + "\n" + str(len(lines)) + "\n"
         if lines:
             req += "\n".join(lines) + "\n"
+        payload = req.encode("utf-8")
         with self.lock:
             if self.proc.poll() is not None:
                 raise NativeError("server exited")
-            self.proc.stdin.write(req)
+            self.proc.stdin.write(payload)
             self.proc.stdin.flush()
             out = self.proc.stdout.readline()
         if not out:
             raise NativeError("server closed")
-        return _parse_response(out)
+        return _parse_response(out.decode("utf-8", "replace"))
 
     def close(self) -> None:
         try:
-            self.proc.stdin.write("__QUIT__\n")
+            self.proc.stdin.write(b"__QUIT__\n")
             self.proc.stdin.flush()
             self.proc.wait(timeout=1)
         except Exception:                          # noqa: BLE001
