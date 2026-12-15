@@ -367,9 +367,9 @@ class PointsWindow(QWidget):
         self._undo_btn.clicked.connect(self.undo)
         footer.addWidget(self._undo_btn)
 
-        reset_btn = QPushButton(tr("全部清零", "Clear all", "すべてゼロにする"))
-        reset_btn.clicked.connect(self._on_reset_all)
-        footer.addWidget(reset_btn)
+        self._reset_all_btn = QPushButton(tr("全部清零", "Clear all", "すべてゼロにする"))
+        self._reset_all_btn.clicked.connect(self._on_reset_all)
+        footer.addWidget(self._reset_all_btn)
 
         # 「小组数量...」已删除：V4 起组数只能由「预设」决定。
         # 面板上一个改组数的入口就是一条绕过预设的后门，删掉它才不会出现
@@ -414,6 +414,7 @@ class PointsWindow(QWidget):
             "グループをクリックで操作を展開 · 名前をダブルクリックで変更 · ショートカット 1/2/3/4 = -1/+1/+2/+3"))
         self._undo_btn.setText(tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)", "元に戻す (Ctrl+Z)"))
         self._log_btn.setText(tr("操作日志", "Log", "操作ログ"))
+        self._reset_all_btn.setText(tr("全部清零", "Clear all", "すべてゼロにする"))
         self._log_btn.setToolTip(tr(
             "查看小组积分变动记录（加密存储，只读，可自动回档）",
             "View score changes (encrypted, read-only, auto-restored)",

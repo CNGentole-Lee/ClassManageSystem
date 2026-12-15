@@ -13,11 +13,13 @@ from PySide6.QtGui import QAction, QColor, QBrush
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QFileDialog,
-    QListWidget, QListWidgetItem, QTableWidget, QTableWidgetItem,
+    QListWidget, QListWidgetItem, QTableView,
     QSpinBox, QGroupBox, QSplitter, QHeaderView,
     QSystemTrayIcon, QMenu, QMessageBox,
     QApplication, QAbstractItemView, QCheckBox, QComboBox,
 )
+
+from .history_model import HistoryModel
 
 from . import about_dialog, dialogs, i18n, theme, wipe_dialog
 from .config_store import app_name
@@ -107,7 +109,9 @@ class MainWindow(QMainWindow):
         self._browse_btn = QPushButton(tr("浏览...", "Browse...", "参照..."))
         self._browse_btn.clicked.connect(self._browse_file)
 
-        file_row.addWidget(QLabel(tr("文件:", "File:", "ファイル:")))
+        # 存引用，否则 retranslate 够不到（语言切换残留）
+        self._file_label = QLabel(tr("文件:", "File:", "ファイル:"))
+        file_row.addWidget(self._file_label)
         file_row.addWidget(self._file_path_edit, 1)
         file_row.addWidget(self._browse_btn)
         source_layout.addLayout(file_row)
@@ -144,7 +148,8 @@ class MainWindow(QMainWindow):
 
         # Row 3: 已记住的名单 —— 导入过的名单都留着，一键切换不用重新导入
         saved_row = QHBoxLayout()
-        saved_row.addWidget(QLabel(tr("已存名单:", "Saved lists:", "保存済み名簿:")))
+        self._saved_label = QLabel(tr("已存名单:", "Saved lists:", "保存済み名簿:"))
+        saved_row.addWidget(self._saved_label)
         self._saved_combo = QComboBox()
         self._saved_combo.setMinimumWidth(180)
         self._saved_combo.currentIndexChanged.connect(self._on_saved_source_changed)
@@ -184,9 +189,15 @@ class MainWindow(QMainWindow):
         # History
         self._hist_group = QGroupBox(tr("抽取历史", "Draw history", "抽選履歴"))
         hist_layout = QVBoxLayout(self._hist_group)
-        self._history_table = QTableWidget()
-        self._history_table.setColumnCount(2)
-        self._history_table.setHorizontalHeaderLabels([tr("时间", "Time", "日時"), tr("名字", "Name", "名前")])
+        self._history_table = QTableView()
+        # Model/View：数据留在 engine._history（零拷贝），视图只渲染可见行；
+        # 几千条也和几十条一样快，且不裁上限。
+        self._history_model = HistoryModel(self._engine._history)
+        self._history_model.set_headers([tr("时间", "Time", "日時"), tr("名字", "Name", "名前")])
+        self._history_table.setModel(self._history_model)
+        # 关键：ResizeToContents 默认会**遍历所有行**量列宽（把 Model/View 的
+        # 虚拟化废掉，几千条时又变 O(N)）。限制只量前 20 行，宽度足够稳定。
+        self._history_table.horizontalHeader().setResizeContentsPrecision(20)
         self._history_table.horizontalHeader().setSectionResizeMode(
             0, QHeaderView.ResizeToContents
         )
@@ -208,7 +219,8 @@ class MainWindow(QMainWindow):
         bottom_layout = QHBoxLayout()
         bottom_layout.setSpacing(12)
 
-        bottom_layout.addWidget(QLabel(tr("每人冷却:", "Cooldown:", "クールダウン:")))
+        self._cooldown_label = QLabel(tr("每人冷却:", "Cooldown:", "クールダウン:"))
+        bottom_layout.addWidget(self._cooldown_label)
         self._cooldown_spin = QSpinBox()
         self._cooldown_spin.setRange(1, 60)
         self._cooldown_spin.setValue(10)
@@ -295,6 +307,7 @@ class MainWindow(QMainWindow):
         """
         self.setWindowTitle(f"{app_name()} — " + tr("管理面板", "Management", "管理パネル"))
         self._source_group.setTitle(tr("名单来源", "Name source", "名簿の出所"))
+        self._file_label.setText(tr("文件:", "File:", "ファイル:"))
         self._file_path_edit.setPlaceholderText(
             tr("选择名单文件 (.txt)...", "Choose a name list (.txt)...", "名簿ファイルを選択 (.txt)..."))
         self._browse_btn.setText(tr("浏览...", "Browse...", "参照..."))
@@ -306,14 +319,16 @@ class MainWindow(QMainWindow):
         self._reset_btn.setText(tr("重置为学号", "Reset to IDs", "学籍番号にリセット"))
         self._reset_btn.setToolTip(
             tr("重置为默认 1-99 数字学号名单", "Reset to the default 1-99 numeric list", "既定の 1～99 の学籍番号名簿にリセット"))
+        self._saved_label.setText(tr("已存名单:", "Saved lists:", "保存済み名簿:"))
         self._saved_combo.setToolTip(
             tr("导入过的名单都在这里，选一个立即切换（不用重新导入）。",
                "Lists you imported are kept here; pick one to switch instantly.",
                "インポート済みの名簿がここに残ります。選ぶと即座に切り替わります。"))
         self._name_group.setTitle(tr("名单列表（灰色=冷却中）", "Names (grey = cooling down)", "名簿一覧（灰色 = クールダウン中）"))
         self._hist_group.setTitle(tr("抽取历史", "Draw history", "抽選履歴"))
-        self._history_table.setHorizontalHeaderLabels(
+        self._history_model.set_headers(
             [tr("时间", "Time", "日時"), tr("名字", "Name", "名前")])
+        self._cooldown_label.setText(tr("每人冷却:", "Cooldown:", "クールダウン:"))
         self._cooldown_spin.setSuffix(tr(" 分钟", " min", " 分"))
         self._autostart_checkbox.setText(tr("开机自启动", "Start at login", "ログイン時に自動起動"))
         self._autostart_checkbox.setToolTip(
@@ -334,6 +349,22 @@ class MainWindow(QMainWindow):
             self._lang_combo.setCurrentIndex(idx)
             self._lang_combo.blockSignals(blocked)
         self._lang_combo.setToolTip(tr("切换界面语言（立即生效）", "Switch UI language (takes effect immediately)", "表示言語を切り替える（即座に反映）"))
+        # 悬浮球显隐按钮是二态，按当前勾选状态取对应文案
+        if self._ball_toggle_btn.isChecked():
+            self._ball_toggle_btn.setText(
+                tr("隐藏悬浮球", "Hide ball", "フローティングボールを隠す"))
+        else:
+            self._ball_toggle_btn.setText(
+                tr("显示悬浮球", "Show ball", "フローティングボールを表示"))
+        # 状态栏文案按当前名单重设（避免残留旧语言；也纠正"有人但显示未加载"）
+        count = len(self._engine.get_names())
+        if count:
+            self._status_label.setText(
+                tr("已加载 {n} 个名字", "{n} names loaded",
+                   "{n} 名を読み込みました", n=count))
+        else:
+            self._status_label.setText(
+                tr("未加载名单", "No list loaded", "名簿が読み込まれていません"))
         self._about_btn.setText(tr("关于", "About", "バージョン情報"))
         self._about_btn.setToolTip(
             tr("版本、版权与许可证（Apache-2.0）", "Version, copyright and license (Apache-2.0)", "バージョン・著作権・ライセンス (Apache-2.0)"))
@@ -461,6 +492,9 @@ class MainWindow(QMainWindow):
 
         self._update_range_enabled()
         self._refresh_cooldown_display()
+        # 强制重绘：clear()+addItem() 在窗口隐藏/项很多时不保证立刻刷出，
+        # 视觉上会停在旧名单（数据已换、显示没换）。viewport().update() 幂等且便宜。
+        self._name_list_widget.viewport().update()
 
     def on_pool_refilled(self, count: int) -> None:
         self._status_label.setText(tr("🔄 全员已抽过一轮（共 {n} 人），开始新一轮",
@@ -484,7 +518,13 @@ class MainWindow(QMainWindow):
     # --- Private ---
 
     def _refresh_cooldown_display(self) -> None:
-        """Update name list items: grey out cooldowned names with remaining time."""
+        """Update name list items: grey out cooldowned names with remaining time.
+
+        性能：每 2 秒跑一次，名字多时（40+）原来的写法对每一项都无条件
+        setText + setForeground，触发大量无谓重绘。这里用 UserRole 存
+        「(是否冷却, 分, 秒)」状态，只在真正变化时才动 item。
+        """
+        from PySide6.QtCore import Qt as _Qt
         cooldowns = self._engine.get_per_name_cooldowns()
 
         cooling_count = 0
@@ -493,12 +533,20 @@ class MainWindow(QMainWindow):
             if remaining > 0:
                 m = remaining // 60
                 s = remaining % 60
-                item.setText(f"{name}  [{m}:{s:02d}]")
-                item.setForeground(QBrush(QColor(theme.c("faint"))))
+                state = (1, m, s)
+                text = f"{name}  [{m}:{s:02d}]"
+                color = theme.c("faint")
                 cooling_count += 1
             else:
-                item.setText(name)
-                item.setForeground(QBrush(QColor(theme.c("text"))))
+                state = (0,)
+                text = name
+                color = theme.c("text")
+
+            if item.data(_Qt.UserRole) == state:
+                continue                       # 状态未变，跳过重绘
+            item.setData(_Qt.UserRole, state)
+            item.setText(text)
+            item.setForeground(QBrush(QColor(color)))
 
         if cooling_count > 0:
             self._cooldown_hint.setText(tr("{n} 人在冷却中", "{n} cooling down", "{n} 名がクールダウン中", n=cooling_count))
@@ -796,11 +844,9 @@ class MainWindow(QMainWindow):
         self._status_label.setStyleSheet(f"color: {theme.c('accent')}; font-weight: bold;")
 
     def _refresh_history(self) -> None:
-        history = self._engine.get_history()
-        self._history_table.setRowCount(len(history))
-        for row, (timestamp, name) in enumerate(history):
-            self._history_table.setItem(row, 0, QTableWidgetItem(timestamp))
-            self._history_table.setItem(row, 1, QTableWidgetItem(name))
+        # Model/View：只把「变化量」告诉视图（新增插顶部 / 清空重置），
+        # 不做 O(N) 全量重建。所有既有调用点（抽取/连抽/清空）语义不变。
+        self._history_model.refresh()
 
     def _show_from_tray(self) -> None:
         self.showNormal()

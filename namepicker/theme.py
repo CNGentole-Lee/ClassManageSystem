@@ -217,13 +217,13 @@ def global_stylesheet() -> str:
         QPushButton:hover {{ background: {t["button_hover"]}; }}
         QPushButton:pressed {{ background: {t["button_pressed"]}; }}
         QPushButton:disabled {{ color: {t["faint"]}; background: {t["button_bg"]}; }}
-        QListWidget, QTableWidget, QPlainTextEdit, QTextEdit {{
+        QListWidget, QTableWidget, QTableView, QPlainTextEdit, QTextEdit {{
             border: 1px solid {t["view_border"]};
             border-radius: 4px;
             background: {t["view_bg"]};
             color: {t["text"]};
         }}
-        QListWidget::item:selected, QTableWidget::item:selected {{
+        QListWidget::item:selected, QTableWidget::item:selected, QTableView::item:selected {{
             background: {t["accent"]};
             color: {t["accent_text"]};
         }}
@@ -245,7 +245,7 @@ def global_stylesheet() -> str:
             border-bottom: 1px solid {t["view_border"]};
             padding: 4px 8px;
         }}
-        QTableWidget {{ gridline-color: {t["view_border"]}; }}
+        QTableWidget, QTableView {{ gridline-color: {t["view_border"]}; }}
         QToolTip {{
             background: {t["panel"]};
             color: {t["text"]};

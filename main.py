@@ -706,12 +706,38 @@ def main():
             return
         # 预设绑定了名单就自动换（日语课用另一份名单，不用手动重新导入）。
         # 必须在 apply_active_profile 之前加载：后者要按名单长度对齐组映射。
+        # 关键：失败必须提示，否则老师以为名单换了、实际仍是上一份（显示旧花名册）。
+        # 下拉切换路径（main_window._on_saved_source_changed）有 warning，这里要对齐。
         try:
             from namepicker import name_sources as NS
             bound = NS.profile_source(int(pid)) if pid else ""
-            if bound:
+            if not bound:
+                # 未绑定名单：沿用当前名单，但明确告知，避免误以为已切换
+                main_win.statusBar().showMessage(
+                    tr("当前预设未绑定名单，沿用当前名单",
+                       "This profile has no bound list; keeping the current list",
+                       "このプリセットは名簿未連携のため、現在の名簿を継続します"), 6000)
+            else:
                 src = NS.get_source(bound)
-                if src and NS.load_source(engine, src):
+                if not src:
+                    QMessageBox.warning(
+                        main_win, tr("提示", "Notice", "お知らせ"),
+                        tr("这个预设绑定的名单记录已不存在，已沿用当前名单。\n"
+                           "请在「预设」里重新绑定名单。",
+                           "The list bound to this profile no longer exists; keeping the "
+                           "current list. Please rebind it under Profiles.",
+                           "このプリセットに紐づく名簿が見つかりません。現在の名簿を継続します。\n"
+                           "「プリセット」で名簿を再連携してください。"))
+                    startup_log.record([f"profile bound source missing: {bound}"])
+                elif not NS.load_source(engine, src):
+                    QMessageBox.warning(
+                        main_win, tr("提示", "Notice", "お知らせ"),
+                        tr("这份名单文件已经不在原来的位置了，请重新导入。",
+                           "This list is no longer at its original path. Please import it again.",
+                           "この名簿は元の場所にありません。再度インポートしてください。"))
+                    startup_log.record([
+                        f"profile bound source load failed: {src.get('value', '')}"])
+                else:
                     NS.set_active_source(bound)
                     main_win.refresh_saved_sources(bound)
                     main_win._file_path_edit.setText(
@@ -719,6 +745,10 @@ def main():
         except Exception as exc:                       # noqa: BLE001
             startup_log.record([f"profile name source failed: {exc}"])
         apply_active_profile()
+        # 兜底：切预设后强制重建一次名单列表（幂等）。names_loaded 的时序/
+        # 重绘不可靠时，界面会停在上一份花名册；这里显式刷一次，代价是 O(n) 建表，
+        # 只在切预设时发生，可接受。
+        main_win.on_names_loaded(len(engine.get_names()))
         profile = profile_store.active()
         name = (profile or {}).get("name", "") if pid else ""
 
@@ -772,7 +802,13 @@ def main():
         bound = NS.profile_source(active_pid) if active_pid else ""
         if bound:
             src = NS.get_source(bound)
-            if src and NS.load_source(engine, src):
+            if not src:
+                # 启动时不弹框（避免噪音），但必须留痕，否则"名单没换"无法排查
+                startup_log.record([f"startup bound source missing: {bound}"])
+            elif not NS.load_source(engine, src):
+                startup_log.record([
+                    f"startup bound source load failed: {src.get('value', '')}"])
+            else:
                 NS.set_active_source(bound)
                 main_win.refresh_saved_sources(bound)
                 main_win._file_path_edit.setText(
