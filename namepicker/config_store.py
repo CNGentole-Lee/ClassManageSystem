@@ -38,9 +38,7 @@ config.ini 只是给人看的：老师/学生改它都不会影响程序（程�
 import configparser
 import io
 import os
-import queue
 import sys
-import threading
 from datetime import datetime
 
 try:  # 包内相对导入（正常运行时）
@@ -524,35 +522,6 @@ def last_save_error() -> str:
 # --- ConfigStore --------------------------------------------------------
 
 
-# ── 操作日志异步写 ──────────────────────────────────────────────
-# log_store.append 要读 400 条 + 加密重写 3 份副本（老机 ~7ms），
-# 放进后台队列，加分不等它；单 worker 保证顺序，失败静默（日志绝不阻积分）。
-_log_queue: "queue.Queue[tuple[str, str, str]]" = queue.Queue()
-_log_thread: "threading.Thread | None" = None
-_log_lock = threading.Lock()
-
-
-def _log_worker() -> None:
-    while True:
-        zh, en, path = _log_queue.get()
-        try:
-            log_store.append(zh, en, path)
-        except Exception:                          # noqa: BLE001
-            pass
-        finally:
-            _log_queue.task_done()
-
-
-def _log_async(zh: str, en: str, path: str) -> None:
-    global _log_thread
-    _log_queue.put((zh, en, path))
-    if _log_thread is None or not _log_thread.is_alive():
-        with _log_lock:
-            if _log_thread is None or not _log_thread.is_alive():
-                _log_thread = threading.Thread(target=_log_worker, daemon=True)
-                _log_thread.start()
-
-
 class ConfigStore:
     """内存中的配置，加密原子写入。每个进程共享一个实例。
 
@@ -883,7 +852,7 @@ class ConfigStore:
                 name = str(profile.get("name", "")).strip()
                 if name:
                     prefix = f"[{name}] "
-            _log_async(prefix + zh, (prefix + en) if en else "", self.path)
+            log_store.append(prefix + zh, (prefix + en) if en else "", self.path)
         except Exception:
             pass
 
