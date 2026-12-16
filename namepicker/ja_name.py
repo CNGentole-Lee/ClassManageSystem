@@ -65,6 +65,9 @@ FONT_FILES = (
     Path("resources/fonts/NotoSansCJKjp-Regular.otf"),
 )
 _jp_family: str | None = None
+# jp_family() 在遍历字体时先记下 JP 兜底族名，SC 不存在时循环结束再用。
+# 必须在模块级初始化：两个字体文件都缺失时循环体不执行，直接读未定义全局会 NameError。
+_jp_fallback: str | None = None
 
 # ---------------------------------------------------------------------------
 # 翻译法之一：赫本式大写罗马字 -> 平假名。
