@@ -41,7 +41,7 @@ isolate_settings()
 from _v4_fixture import open_store  # noqa: E402
 
 from PySide6.QtCore import QRectF, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPainterPath  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from namepicker import i18n, theme  # noqa: E402
@@ -83,19 +83,50 @@ def process(app, ms: int = 150) -> None:
 
 
 def save(widget, name: str, scale: int = 1) -> None:
-    """保存 grab() 原始像素——QT_SCALE_FACTOR=4 下即为 4K 锐利图。
+    """Apple 风输出：grab() → 圆角裁切 + 柔和投影 → 4K PNG。
 
-    旧版默认 scale=2 对折（Retina 2x 缩回 1x 的遗留），offscreen 下 grab 本就是
-    1x，再对折只会让字发虚。现在直接存原图，DPR 交给 QT_SCALE_FACTOR 处理。
+    QT_SCALE_FACTOR=4 下 grab() 直接是 4x 锐利像素；直出方角原图看起来
+    "方方的"——这里按 macOS 窗口观感做圆角（≈26pt@4x）+ 四层渐隐投影，
+    与 Apple 官网营销图一致。
     """
     pix = widget.grab()
     if scale > 1:
         pix = pix.scaled(pix.width() // scale, pix.height() // scale,
                          Qt.KeepAspectRatio, Qt.SmoothTransformation)
     name = name.replace(".png", f"{SUFFIX}.png")
-    path = os.path.join(OUT_DIR, name)
-    pix.save(path, "PNG")
-    print(f"  {name:26} {pix.width()}x{pix.height()}  {os.path.getsize(path) // 1024} KB")
+
+    img = pix.toImage()
+    img.setDevicePixelRatio(1)
+    w, h = img.width(), img.height()
+    dpr = max(1, int(QGuiApplication.primaryScreen().devicePixelRatio()))
+    radius = 26 * dpr            # ≈26pt 圆角
+    m = 18 * dpr                 # 投影外边距（物理像素）
+
+    dark = theme.is_dark()
+    canvas = QImage(w + 2 * m, h + 2 * m, QImage.Format_ARGB32_Premultiplied)
+    canvas.fill(QColor(28, 30, 34) if dark else QColor(246, 247, 249))
+    p = QPainter(canvas)
+    p.setRenderHint(QPainter.Antialiasing)
+
+    # 柔和投影：四层外扩圆角矩形渐隐（4K 下等效模糊，零 blur 依赖）
+    p.setPen(Qt.NoPen)
+    for k, alpha in ((6 * dpr, 55), (14 * dpr, 34), (24 * dpr, 16), (36 * dpr, 7)):
+        p.setBrush(QColor(0, 0, 0, alpha))
+        p.drawRoundedRect(QRectF(m - k, m - k, w + 2 * k, h + 2 * k),
+                          radius + k, radius + k)
+
+    # 圆角裁切贴图
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(m, m, w, h), radius, radius)
+    p.setClipPath(path)
+    p.drawImage(m, m, img)
+    p.setClipping(False)
+    p.end()
+
+    path_file = os.path.join(OUT_DIR, name)
+    canvas.save(path_file, "PNG")
+    print(f"  {name:26} {canvas.width()}x{canvas.height()}  "
+          f"{os.path.getsize(path_file) // 1024} KB")
 
 
 def shot_floating_ball(app) -> None:

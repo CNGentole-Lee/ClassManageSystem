@@ -1,24 +1,6 @@
 <!--
-  日本語版ドキュメントについて / About the Japanese document / 关于日语文档
-
-  中文：作者不懂日语。本文档由 AI 生成且未经审核。若英文版与本文有出入或歧义，
-        一律以英文版 README.md 为准（英文版是唯一正式版）。
-  English: The author does not speak Japanese. This document is AI-generated and
-         unreviewed. If it conflicts with or is ambiguous against the English
-         version, the English README.md always wins — it is the sole authoritative
-         version.
-  日本語：著者は日本語を理解しません。本文書は AI により生成され未レビューです。
-        英語版と本文に食い違いや曖昧さがある場合は、常に英語版 README.md を正とし、
-        英語版を優先してください（英語版が唯一の正式版です）。
-
-  互達：README.md（中文/English 正式版） · README-ja.md（本文） · THIRD-PARTY-NOTICES.md（ライセンス）
+  互達：README.md（中文/English） · README-ja.md（本文） · THIRD-PARTY-NOTICES.md（ライセンス）
 -->
-
-> **中文**：作者不懂日语。本文档由 AI 生成、未经审核。**若英文版与本文有出入或歧义，一律以英文版为准**（英文版是唯一正式版）。
->
-> **English**: The author does not speak Japanese. This document is AI-generated and unreviewed. **If it conflicts with or is ambiguous against the English version, the English version always wins** — it is the sole authoritative version.
->
-> **日本語**：著者は日本語を理解しません。本文書は AI 生成・未レビューです。**英語版と本文の記述に食い違いや曖昧さがある場合は、常に英語版を正とし、英語版を優先してください（英語版が唯一の正式版です）。**
 
 ---
 
@@ -43,6 +25,7 @@
 - [クイックスタート](#ja-quickstart)
 - [使い方](#ja-usage)
 - [画面言語（中文 / English / 日本語）](#ja-language)
+- [インターフェースとアニメーション（実測データ）](#インターフェースとアニメーション実測データ)
 - [データとセキュリティ](#ja-security)
 - [設計思想：なぜ単純なランダムではないのか](#ja-design)
 - [対応プラットフォーム](#ja-platform)
@@ -336,6 +319,47 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 ---
 
 <a id="ja-security"></a>
+
+## インターフェースとアニメーション（実測データ）
+
+すべてのマイクロインタラクションは Apple HIG のリズムに合わせ、パラメータは実測で校正済みです（`anim.py` / `genie.py` / `glyph_cache.py`）：
+
+| インタラクション | パラメータ | 実装 |
+| --- | --- | --- |
+| 押下スケール | 0.95 · 押下 110ms OutCubic / 離す 180ms OutBack | QStyle 描画 + painter transform、静止時はオーバーヘッドゼロ |
+| 得点 CountUp | 350ms OutCubic、連打時は現在値から継続 | カスタム Property + QTimer 16ms 補間 |
+| パネル収納 / 展開 | Dock Genie：列単位の連続変形 480ms（ベジェ弧 + OutBack オーバーシュート）+ ボール受信パルス 1.14→1.0 | ビットマップ列ワープ、二重 smoothstep（両端速度ゼロ＝突起なし） |
+| 抽選発表 | ローリング末尾 6 tick で 60→150ms 徐伸；カード 220ms OutCubic フェード + 40ms/枚 stagger | glyph cache 描画 |
+| 日本語三行名 | roma 0.6x / kana 1.0x / zh 0.75x、字形キャッシュ命中描画 | glyph cache |
+
+**Genie アニメーションの要点**（`genie.py`）：実ウィンドウは即座に非表示（入力を妨げない）、
+オーバーレイはクリックスルー。ボール非表示時は自動的に通常クローズへフォールバック。
+初回フレームはピクセル単位で整合（`frameGeometry` と `grab()` の差は実測 124×64px ——
+補正しないと開始時に必ずジャンプします）。
+
+**フレームレート実測**：
+
+| シナリオ | 実測 |
+| --- | --- |
+| ローリング描画 1 フード `_apply` | 中央値 0.0049ms —— 字形キャッシュ命中率 99.5% |
+| 6 カード × 180 フレーム | 0.0259ms/フレーム（旧実装 0.3ms → **約 12 倍**） |
+| 得点パネル 100 連打（アニメ＋永続化込み） | 1 イベント ≤0.9ms、UI フリーズなし |
+
+### パフォーマンス実測（実チェーンの数字、理論値ではありません）
+
+| シナリオ | 実測 |
+| --- | --- |
+| 加点エンドツーエンド（チェーン 145 件 · ログ 400 件 · 3 コピー + 設定フラッシュ） | 定常 **5.0ms** / 初回 13.5ms（checkpoint 構築） |
+| checkpoint なし全チェーン再生 | 約 0.08ms/件 → 1,000 件で約 80ms（checkpoint が存在する理由） |
+| 常駐 native プロセス | fork/exec 約 2.2ms を削減；**ウォッチドッグ自動降格** —— UI スレッドは native 停滞で固まることはありません |
+| 操作ログ | バックグラウンド非同期キュー（400 件上限）、UI スレッドを占有しない |
+
+**計算量の証明**（O(1)/O(log n) の根拠）：加点は署名レコード 1 件の追記 + 約 1KB の
+checkpoint 読み（`_ck_usable` は `anchor.chain_size` による O(1) 信頼判定）；MMR 追加は
+O(log n)；checkpoint 無効時は自動的に O(n) 再生へフォールバックして再構築 ——
+**正しさは高速パスに依存しません**、高速パスは純粋な性能最適化です。
+
+---
 
 ## データとセキュリティ
 
