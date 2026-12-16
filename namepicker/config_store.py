@@ -35,6 +35,8 @@ config.ini 只是给人看的：老师/学生改它都不会影响程序（程�
 这样「清空历史」不会把公平性记忆一起丢掉。
 """
 
+from __future__ import annotations   # Win7 = Python 3.8：注解延迟求值，兼容 X | None
+
 import configparser
 import io
 import os
@@ -522,6 +524,32 @@ def last_save_error() -> str:
 # --- ConfigStore --------------------------------------------------------
 
 
+def _profile_in_state(state, pid):
+    """从链 state 里取指定预设（按 id）。"""
+    for p in (state or {}).get("profiles", []):
+        if int(p.get("id", 0)) == int(pid):
+            return p
+    return None
+
+
+def _score_in_state(state, pid, index):
+    p = _profile_in_state(state, pid)
+    if p is None:
+        return None
+    scores = p.get("scores") or []
+    if 1 <= index <= len(scores):
+        return int(scores[index - 1])
+    return None
+
+
+def _group_name_in_state(state, pid, index):
+    p = _profile_in_state(state, pid)
+    if p is None:
+        return ""
+    names = p.get("group_names") or []
+    return str(names[index - 1]) if 1 <= index <= len(names) else ""
+
+
 class ConfigStore:
     """内存中的配置，加密原子写入。每个进程共享一个实例。
 
@@ -763,23 +791,30 @@ class ConfigStore:
         if value == old:
             return
         try:
-            store.set_score(index, value, profile["id"])
+            new_state = store.set_score(index, value, profile["id"], current=old)
         except Exception as exc:                      # noqa: BLE001
             # 链写不进去（磁盘满/只读/被占用）：不让异常穿过 Qt 信号
             # 把程序带崩，但也绝不假装成功 —— 界面会读回真实值。
             self._last_error = f"ledger rejected: {exc}"
             return
-        # 以链上的实际结果为准（C++ 可能夹紧或拒绝）
-        new_value = self.get_score(index)
+        # 以链上的实际结果为准（C++ 可能夹紧或拒绝）：直接用 apply 返回的 state，
+        # 不必再回链查一遍（B2）
+        new_value = _score_in_state(new_state, profile["id"], index)
+        if new_value is None:
+            new_value = self.get_score(index)
         self._cp.set("points", f"score_{index}", str(new_value))
 
         zh_reason, en_reason = i18n.as_pair(reason)
-        name = _shorten(self.get_group_name(index))
+        raw_name = _group_name_in_state(new_state, profile["id"], index)
+        if not raw_name or is_default_group_name(raw_name, index):
+            raw_name = default_group_name(index)
+        name = _shorten(raw_name)
         zh_suffix = f"｜{zh_reason}" if zh_reason else ""
         en_suffix = f" | {en_reason}" if en_reason else ""
         self._log(
             f"第{index}组（{name}）{old} → {new_value}{zh_suffix}",
             f"Group {index} ({name}) {old} → {new_value}{en_suffix}",
+            state=new_state,
         )
 
     def all_scores(self) -> list[int]:
@@ -838,7 +873,7 @@ class ConfigStore:
         """写一条操作日志（供 main.py 记录公平记录/历史的清空）。"""
         self._log(zh, en)
 
-    def _log(self, zh: str, en: str = "") -> None:
+    def _log(self, zh: str, en: str = "", state=None) -> None:
         """写一条双语操作日志；失败静默 —— 日志绝不能影响积分流程。
 
         V4：每条记录都带上当前预设的名字（``[化学课] 第1组 +1``）。
@@ -847,9 +882,21 @@ class ConfigStore:
         """
         try:
             prefix = ""
-            profile = self._active_profile()
-            if profile is not None:
-                name = str(profile.get("name", "")).strip()
+            active = None
+            if state is not None:
+                # B6：调用方已有 apply 返回的 state，直接取活跃预设名字（省一次回链查询）
+                want = int((state or {}).get("active_profile", 0) or 0)
+                for p in (state or {}).get("profiles", []):
+                    if int(p.get("id", 0)) == want:
+                        active = p
+                        break
+                if active is None:
+                    profs = (state or {}).get("profiles") or []
+                    active = profs[0] if profs else None
+            if active is None:
+                active = self._active_profile()
+            if active is not None:
+                name = str(active.get("name", "")).strip()
                 if name:
                     prefix = f"[{name}] "
             log_store.append(prefix + zh, (prefix + en) if en else "", self.path)

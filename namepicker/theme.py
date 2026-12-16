@@ -32,78 +32,82 @@ from .i18n import tr
 ENV_NAME = "CLASSMANAGE_THEME"
 
 #: 深浅两套 token。命名按用途，不按颜色 —— 换主题只换值。
+# Apple 浅色 token（design-md/apple）：canvas-parchment / surface-pearl / ink /
+# Action Blue #0066cc / 系统色 systemGreen/Red/Orange。
 _LIGHT = {
-    "window": "#f4f5f7",
-    "panel": "#ffffff",
-    "card": "#fbfcfd",
-    "card_selected": "#eef4fa",
-    "card_border": "#dfe3e8",
-    "card_border_selected": "#4682b4",
-    "text": "#2c3e50",
-    "text_strong": "#1f2d3d",
-    "muted": "#6b7480",
-    "hint": "#8a929c",
-    "faint": "#aab1ba",
-    "accent": "#4682b4",
+    "window": "#f5f5f7",          # canvas-parchment
+    "panel": "#ffffff",           # canvas
+    "card": "#fafafc",            # surface-pearl
+    "card_selected": "#e8f1fb",   # Action Blue 8% 底
+    "card_border": "#e0e0e0",     # hairline
+    "card_border_selected": "#0066cc",
+    "text": "#1d1d1f",            # ink
+    "text_strong": "#1d1d1f",
+    "muted": "#7a7a7a",           # ink-muted-48
+    "hint": "#86868b",            # Apple 官网 tertiary 灰
+    "faint": "#b0b0b5",
+    "accent": "#0066cc",          # Action Blue（唯一强调色）
     "accent_text": "#ffffff",
-    "success": "#2e8b57",
-    "danger": "#c0392b",
-    "warning": "#cd853f",
-    "button_bg": "#f5f6f7",
-    "button_hover": "#e8eaec",
-    "button_pressed": "#d9dcdf",
-    "button_border": "#c4c9ce",
+    "success": "#34c759",         # systemGreen
+    "danger": "#ff3b30",          # systemRed
+    "warning": "#ff9500",         # systemOrange
+    "button_bg": "#f5f5f7",
+    "button_hover": "#e8e8ed",
+    "button_pressed": "#dcdce1",
+    "button_border": "#d2d2d7",   # surface-chip-translucent
     "view_bg": "#ffffff",
-    "view_border": "#d7dbe0",
-    "view_alt": "#f7f8fa",
-    "minus_bg": "#fdecea",
-    "minus_fg": "#c0392b",
-    "minus_border": "#f0b4ae",
-    "minus_hover": "#f8d3ce",
-    "plus_bg": "#eaf6ee",
-    "plus_fg": "#2e8b57",
-    "plus_border": "#a9d5b9",
-    "plus_hover": "#d5ecdf",
-    "pressed_bg": "#c8c8c8",
-    "pressed_fg": "#333333",
-    "log_bg": "#fbfcfd",
+    "view_border": "#e0e0e0",
+    "view_alt": "#fafafc",
+    "minus_bg": "#ffeceb",
+    "minus_fg": "#e0342b",
+    "minus_border": "#f6c9c6",
+    "minus_hover": "#ffd9d7",
+    "plus_bg": "#e9f9ee",
+    "plus_fg": "#248a3d",
+    "plus_border": "#b7e4c3",
+    "plus_hover": "#d3f1dd",
+    "pressed_bg": "#d5d5da",
+    "pressed_fg": "#1d1d1f",
+    "log_bg": "#fafafc",
 }
 
+# Apple 深色 token：surface-tile 系中性灰 / on-dark #fff / body-muted #cccccc /
+# primary-on-dark #2997ff（深色专属 Sky Link Blue）/ 系统色深色变体。
 _DARK = {
-    "window": "#1f2125",
-    "panel": "#26282c",
-    "card": "#2b2e33",
-    "card_selected": "#2f3c4d",
-    "card_border": "#3a3e45",
-    "card_border_selected": "#5b9bd5",
-    "text": "#e6e8eb",
-    "text_strong": "#f2f4f6",
-    "muted": "#a8b0ba",
-    "hint": "#9aa3ad",
-    "faint": "#7e8791",
-    "accent": "#5b9bd5",
-    "accent_text": "#0f1115",
-    "success": "#58c98a",
-    "danger": "#ef7b6f",
-    "warning": "#e0a76a",
-    "button_bg": "#33363c",
-    "button_hover": "#3d4148",
-    "button_pressed": "#2a2d32",
-    "button_border": "#4a4f57",
-    "view_bg": "#1b1d21",
-    "view_border": "#3a3e45",
-    "view_alt": "#23262b",
-    "minus_bg": "#3a2624",
-    "minus_fg": "#ef8b80",
-    "minus_border": "#6b3b36",
-    "minus_hover": "#472d2a",
-    "plus_bg": "#23362b",
-    "plus_fg": "#6ed09a",
+    "window": "#1d1d1f",          # Apple 深色画布（ink 即深底）
+    "panel": "#272729",           # surface-tile-1
+    "card": "#2a2a2c",            # surface-tile-2
+    "card_selected": "#2d2d31",
+    "card_border": "#38383d",
+    "card_border_selected": "#2997ff",
+    "text": "#f5f5f7",            # 深色正文（parchment 白，柔于纯白）
+    "text_strong": "#ffffff",     # on-dark
+    "muted": "#cccccc",           # body-muted
+    "hint": "#86868b",
+    "faint": "#6e6e73",
+    "accent": "#2997ff",          # primary-on-dark（浅色才是 #0066cc）
+    "accent_text": "#ffffff",
+    "success": "#30d158",         # systemGreen dark
+    "danger": "#ff453a",          # systemRed dark
+    "warning": "#ff9f0a",         # systemOrange dark
+    "button_bg": "#333336",
+    "button_hover": "#3d3d42",
+    "button_pressed": "#2a2a2e",
+    "button_border": "#48484d",
+    "view_bg": "#1d1d1f",
+    "view_border": "#38383d",
+    "view_alt": "#252527",        # surface-tile-3
+    "minus_bg": "#3a2a28",
+    "minus_fg": "#ff7b72",
+    "minus_border": "#5c3a36",
+    "minus_hover": "#46302d",
+    "plus_bg": "#233627",
+    "plus_fg": "#57d190",
     "plus_border": "#3d5c49",
     "plus_hover": "#2b4434",
-    "pressed_bg": "#22252a",
-    "pressed_fg": "#cfd3d8",
-    "log_bg": "#1b1d21",
+    "pressed_bg": "#222226",
+    "pressed_fg": "#cccccc",
+    "log_bg": "#1d1d1f",
 }
 
 #: 各平台首选的界面字体（都是各自系统里最合适的中文 UI 字体）

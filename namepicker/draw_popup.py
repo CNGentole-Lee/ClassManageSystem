@@ -18,7 +18,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout, QGridLayout, QPushButton, QHBoxLayout,
-    QApplication,
+    QApplication, QGraphicsOpacityEffect,
 )
 
 from . import macos_window
@@ -279,19 +279,37 @@ class DrawResultPopup(QWidget):
         width = max(self.CELL_WIDTH, widest + 28)
         height = max(self.CELL_HEIGHT, fm.height() + 16)
         if _ja_enabled():
-            # 三行：roma(0.45x) + ja(1.0x bold) + zh(0.7x)。
-            # 1) 高度：2.15x 是理论值，bold 假名行实际字形更高，留到 2.4x；
-            # 2) 宽度：假名行字号是中文行的 1.43 倍，长名（りょうてんらく这种）
-            #    会横向溢出——按翻译后的假名串重新量一次宽度，取最大者。
-            from .ja_name import translate as _ja_translate, jp_family as _jp_family
-            ja_font = theme.font(font_size, bold=True)
-            ja_font.setFamily(_jp_family())
-            ja_fm = QFontMetrics(ja_font)
+            # 三行：roma(0.6x) + ja(1.0x bold) + zh(0.75x)。
+            # 1) 高度：bold 假名行实际字形更高，留 2.4x；
+            # 2) 宽度：**用真实渲染管线量** —— 卡片显示的是 _cached_line 位图
+            #    （指定字体族/字重 600/负 tracking），与 QFontMetrics.horizontalAdvance
+            #    口径不一致（v4.1.4 实测差出 ~19%：量出 156px 渲染要 192px，
+            #    三列卡全部截断）。直接量每行位图的逻辑宽度，取所有名字所有行的最大值。
+            from .ja_name import (
+                translate as _ja_translate,
+                _cached_line, jp_family as _jp_family,
+            )
+            jp = _jp_family()
+            max_line = 0
             for name in pool:
-                _roma, kana, _zh = _ja_translate(name)
-                if kana:
-                    widest = max(widest, ja_fm.horizontalAdvance(kana))
-            width = max(self.CELL_WIDTH, widest + 28)
+                roma, kana, zh = _ja_translate(name)
+                r_px = max(8, round(font_size * 0.60))
+                j_px = max(8, font_size)
+                z_px = max(8, round(font_size * 0.75))
+                # 与 JaNameCard._apply 完全同参（字体族/字重/tracking），
+                # 量出来的就是实际渲染宽度；结果进 glyph cache，零重复开销
+                for text, px, weight, tracking, fam, color in (
+                    (roma, r_px, 400, 0.0, "DejaVu Sans", "#7a7a7a"),
+                    (kana, j_px, 600, -0.37, jp, "#ffffff"),
+                    (zh, z_px, 400, 0.0, jp, "#cccccc"),
+                ):
+                    if not text:
+                        continue
+                    pm = _cached_line(text, fam, px, weight, color, tracking)
+                    dpr = pm.devicePixelRatio() or 1.0
+                    max_line = max(max_line, pm.width() / dpr)
+            if max_line:
+                width = max(self.CELL_WIDTH, max_line + 28)
             height = max(height, round(font_size * 2.4) + 16)
         return width, height
 
@@ -369,6 +387,12 @@ class DrawResultPopup(QWidget):
         self._roll_count += 1
         elapsed = self._roll_count * self.ROLL_INTERVAL_MS
 
+        # 收束：最后 6 tick 间隔从 60ms 渐增到 150ms（减速滑入的" Apple 缓动"感）
+        if self._roll_timer is not None and elapsed >= self.ROLL_DURATION_MS - 360:
+            tick_no = max(0, (self.ROLL_DURATION_MS - elapsed) // self.ROLL_INTERVAL_MS)
+            ease = 60 + (150 - 60) * (1 - min(1, tick_no / 6))
+            self._roll_timer.setInterval(max(60, int(ease)))
+
         if elapsed >= self.ROLL_DURATION_MS:
             # Stop rolling — reveal result
             self._stop_timers()
@@ -397,6 +421,7 @@ class DrawResultPopup(QWidget):
             else:
                 label.setText(name)
                 self._style_final(label)
+        self._stagger_fade_in()
 
         self._subtitle.setText(tr("🎉 恭喜!", "🎉 Congratulations!", "🎉 おめでとうございます！"))
         self._subtitle.setStyleSheet(self.SUBTITLE_QSS % theme.font_family())
@@ -415,6 +440,20 @@ class DrawResultPopup(QWidget):
         self._countdown_timer = QTimer(self)
         self._countdown_timer.timeout.connect(self._update_countdown)
         self._countdown_timer.start(self.COUNTDOWN_INTERVAL_MS)
+
+    def _stagger_fade_in(self) -> None:
+        """揭晓入场：每张卡片依次淡入（40ms/张 递延，220ms OutCubic）——
+        iOS 列表动画的标准节奏。位图缓存让每帧只剩合成，动画预算充足。"""
+        for i, label in enumerate(self._name_labels):
+            eff = QGraphicsOpacityEffect(label)
+            eff.setOpacity(0.0)
+            label.setGraphicsEffect(eff)
+            anim = QPropertyAnimation(eff, b"opacity", label)
+            anim.setDuration(220)
+            anim.setStartValue(0.0)
+            anim.setEndValue(1.0)
+            anim.setEasingCurve(QEasingCurve.OutCubic)
+            QTimer.singleShot(i * 40, anim.start)
 
     @classmethod
     def _auto_close_ms_for(cls, count: int) -> int:

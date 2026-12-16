@@ -55,10 +55,15 @@ from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import QFontDatabase, QFont, QFontMetrics, QPixmap, QPainter, QColor
+from PySide6.QtWidgets import QApplication, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from .glyph_cache import GlyphCache
 
-FONT_REL = Path("resources/fonts/NotoSansCJKjp-Regular.otf")
+# 双字体：SC（简中写法更准，含假名）优先，JP 兜底。现代机硬盘无成本。
+FONT_FILES = (
+    Path("resources/fonts/NotoSansCJKsc-Regular.otf"),
+    Path("resources/fonts/NotoSansCJKjp-Regular.otf"),
+)
 _jp_family: str | None = None
 
 # ---------------------------------------------------------------------------
@@ -320,20 +325,25 @@ reload_picks = reload_reading_data
 # 字体（图层，表扬过的部分原样保留）
 # ---------------------------------------------------------------------------
 def jp_family() -> str:
-    global _jp_family
+    global _jp_family, _jp_fallback
     if _jp_family:
         return _jp_family
     for base in (Path(__file__).resolve().parent.parent, Path.cwd()):
-        p = base / FONT_REL
-        if p.is_file():
-            fid = QFontDatabase.addApplicationFont(str(p))
-            if fid >= 0:
-                fam = QFontDatabase.applicationFontFamilies(fid)
-                if fam:
-                    _jp_family = fam[0]
-                    return _jp_family
+        for rel in FONT_FILES:
+            p = base / rel
+            if p.is_file():
+                fid = QFontDatabase.addApplicationFont(str(p))
+                if fid >= 0:
+                    fam = QFontDatabase.applicationFontFamilies(fid)
+                    if fam and fam[0] == "Noto Sans CJK SC":
+                        _jp_family = fam[0]     # SC 优先：中文写法准确
+                        return _jp_family
+                    _jp_fallback = fam[0]       # 记住 JP，循环完后兜底
+    if _jp_fallback:
+        _jp_family = _jp_fallback
+        return _jp_family
     fams = QFontDatabase.families()
-    for key in ("Noto Sans CJK JP", "Noto Sans JP", "Noto Sans CJK SC",
+    for key in ("Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans JP",
                 "WenQuanYi Micro Hei", "Droid Sans Fallback"):
         if key in fams:
             _jp_family = key
@@ -345,6 +355,55 @@ def jp_family() -> str:
     return _jp_family
 
 
+#: 名字行位图缓存（所有卡片共享）。main 用 devicePixelRatio 渲染高清位图，
+#: 兑现"清晰"的苹果风；上限 256 张（现代 PC 内存充裕）。
+_GLYPH_CACHE = GlyphCache(limit=256, stats_enabled=True)
+
+
+def _device_dpr() -> float:
+    """当前显示器的像素比（Retina=2）；取主屏，GUI 主线程调用。"""
+    app = QApplication.instance()
+    try:
+        return float(app.primaryScreen().devicePixelRatio()) if app else 1.0
+    except Exception:
+        return 1.0
+
+
+def _render_line(text: str, family: str, px: int, weight: int, color: str, dpr: float,
+                 tracking: float = 0.0) -> QPixmap:
+    """首次渲染一行文本为高清位图。weight 用数值（Apple 阶梯 300/400/600/700，
+    不用 bool bold）——semibold 600 是 Apple 的 display 字重；tracking 负字距是
+    "Apple tight" 的签名（design-md/apple: -0.28 ~ -0.374px）。"""
+    font = QFont(family)
+    font.setPixelSize(int(px))
+    font.setWeight(QFont.Weight(weight))
+    if tracking:
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, tracking)
+    fm = QFontMetrics(font)
+    w = fm.horizontalAdvance(text) + 4
+    h = fm.height()
+    pm = QPixmap(max(1, int(w * dpr)), max(1, int(h * dpr)))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(pm)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setRenderHint(QPainter.TextAntialiasing)
+    painter.setFont(font)
+    painter.setPen(QColor(color))
+    painter.drawText(pm.rect(), Qt.AlignCenter, text)
+    painter.end()
+    return pm
+
+
+def _cached_line(text: str, family: str, px: int, weight: int, color: str, tracking: float = 0.0):
+    if not text:
+        return QPixmap()          # PySide6 的 setPixmap 不接受 None
+    dpr = _device_dpr()
+    k = _GLYPH_CACHE.key(text, family=family, px=px, bold=bool(weight >= 600),
+                         color=color, dpr=dpr) + (weight, tracking)
+    return _GLYPH_CACHE.get_or_render(k, lambda: _render_line(text, family, px, weight, color, dpr, tracking))
+
+
 class JaNameCard(QWidget):
     """三行名字卡：罗马音(小) / 日语(正常) / 中文(略小但大于罗马音)。
 
@@ -352,8 +411,10 @@ class JaNameCard(QWidget):
     揭晓时一次性 setText 三行；滚动期间 set_rolling() 只显示中文，不闪三行。
     """
 
-    RATIO_ZH = 0.70
-    RATIO_ROMA = 0.45
+    # 苹果风字号层级（用户定）：0.6 : 1 : 0.75（罗马音 : 日语 : 中文）
+    # 旧值 0.45/0.70 —— 假名行之前几乎撑满卡片，三行层级对比过强；新值更均衡、克制。
+    RATIO_ZH = 0.75
+    RATIO_ROMA = 0.60
 
     def __init__(self, name_zh: str = "", base_size: int = 40, parent=None):
         super().__init__(parent)
@@ -391,22 +452,12 @@ class JaNameCard(QWidget):
         self._apply("", "", name_zh)
 
     def _apply(self, roma: str, ja: str, zh: str) -> None:
+        # Apple 深色 token（design-md/apple）：on-dark / body-muted / ink-muted-48。
+        # 唯一强调色只给交互元素 —— 文字行纯灰阶层级，无第二色相。
         r, z, j = self.sizes()
         fam = jp_family()
-        self._roma.setStyleSheet(
-            f'QLabel{{color:#8fc9e8;font-family:"DejaVu Sans";'
-            f'font-size:{r}px;background:transparent;}}'
-        )
-        self._ja.setStyleSheet(
-            f'QLabel{{color:#ffffff;font-family:"{fam}";'
-            f'font-size:{j}px;font-weight:bold;background:transparent;}}'
-        )
-        self._zh.setStyleSheet(
-            f'QLabel{{color:#c9d2dc;font-family:"{fam}";'
-            f'font-size:{z}px;background:transparent;}}'
-        )
-        self._roma.setText(roma)
-        self._ja.setText(ja)
-        self._zh.setText(zh)
+        self._roma.setPixmap(_cached_line(roma, "DejaVu Sans", r, 400, "#7a7a7a"))
+        self._ja.setPixmap(_cached_line(ja, fam, j, 600, "#ffffff", -0.37))
+        self._zh.setPixmap(_cached_line(zh, fam, z, 400, "#cccccc"))
         self._roma.setVisible(bool(roma))
         self._ja.setVisible(bool(ja))

@@ -7,11 +7,11 @@ Do not edit by hand: rebuild, then re-run the tool.
 # platform -> role -> (binary name, sha256 hex, size in bytes, backup file name)
 NATIVE = {
     "darwin": {
-        "sign": ("cmd_sign", "998f3d8c8d2ed7cf7b04f46df2a574085406ce9914c1eae0ea9b13f0dc55994b", 344640, "cmd_sign.gz"),
-        "verify": ("cmd_verify", "b5a7fe6f1d2de517fcf9f11aa860234b2b3e0389aa10bfdd0c41712d32ddf28b", 207856, "cmd_verify.gz"),
+        "sign": ("cmd_sign", "fe35eecfc1de22a37c531309a119a0f54816c61966142949f983301d25c2712b", 360992, "cmd_sign.gz"),
+        "verify": ("cmd_verify", "6f2840e00731530803c33b661bac18084f86eaa1d6c7b559d4991663b81be554", 207856, "cmd_verify.gz"),
     },
     "win32": {
-        "sign": ("cmd_sign.exe", "2ff1ddc03489b3bc5dde017782d77a4c0591397dc8a2be4230b70f0d608c2e91", 901120, "cmd_sign.exe.gz"),
-        "verify": ("cmd_verify.exe", "adfb151eed425d0ff98224d98c566540de36c7ffbfc21eb20c3fb4023dbdb396", 746496, "cmd_verify.exe.gz"),
+        "sign": ("cmd_sign.exe", "026de37567ad7b68e21f1cbe7d9e1dabd1615a89afccd50415fb535c2a3db117", 916992, "cmd_sign.exe.gz"),
+        "verify": ("cmd_verify.exe", "1bf20f8710a1159f7124ac18741d052008de6754f40e9582bf80e026dfa69ec1", 746496, "cmd_verify.exe.gz"),
     },
 }
