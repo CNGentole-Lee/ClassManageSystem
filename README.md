@@ -17,7 +17,7 @@
 <p align="center">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%2011%2B-blue">
   <img alt="python" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
-  <img alt="version" src="https://img.shields.io/badge/version-4.1.2-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-5.0.0-blue">
   <img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue">
   <img alt="PySide6" src="https://img.shields.io/badge/PySide6-LGPLv3-orange">
 </p>
@@ -226,7 +226,7 @@
 - Windows 10 及以上（主要目标平台）、macOS 11 及以上。**不提供 Linux 版本**（无 ELF 二进制，长期搁置）。
 - Python 3.10+、PySide6、cryptography（仅源码运行需要）。
 - **原生模块** `native/cmd_sign` 与 `native/cmd_verify`（Windows 加 `.exe`）：源码运行时必须存在，
-  否则程序降级为「只读 + 状态栏提示」，不会崩溃。构建方法见「开发注意事项」。
+  否则程序降级为「只读 + 状态栏提示」，不会崩溃。二进制随程序发布，无需自行构建。
 
 ```bash
 pip install -r requirements.txt
@@ -250,7 +250,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ### 下载可运行版本
 
-当前版本 **4.1.2**（`namepicker/about_dialog.py` 的 `VERSION = "4.1.2"`）。
+当前版本 **5.0.0**（`namepicker/about_dialog.py` 的 `VERSION = "5.0.0"`）。
 
 在 **GitHub Releases** 下载（若尚未发布，见 [打包](#打包) 自行构建）。
 
@@ -321,7 +321,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 「开机自启动」：写入当前用户的自启动项。
 - 「隐藏悬浮球」：临时隐藏/显示悬浮球。
 - 「清空历史」：清空抽取历史与冷却，**保留**长期公平计数。
-- 「关于」：版本、版权、不担保声明与 Apache-2.0 许可证全文，并注明原生模块为专有许可、第三方组件（Qt 等）的许可证（托盘菜单与悬浮球右键里也有）。
+- 「关于」：版本、版权、不担保声明与 Apache-2.0 许可证全文，并注明原生模块为闭源交付物（All Rights Reserved）、第三方组件（Qt 等）的许可证（托盘菜单与悬浮球右键里也有）。
   版本号是**单一来源**：只改 `namepicker/about_dialog.py` 的 `VERSION` 一处即可：
   - Windows 打包时 spec 会把 `version_info.txt` 模板里的版本号替换掉，生成
     `version_info.generated.txt` 再交给 PyInstaller（模板不再手改）；
@@ -441,7 +441,7 @@ O(log n)；checkpoint 失效自动退回 O(n) 重放并重建——**正确性�
 
 ```text
 界面操作
-  → C++ 校验规则（组号 1..24、分数 ±100 万、组名长度）
+  → 原生模块校验规则（组号 1..24、分数 ±100 万、组名长度）
   → 加密（XChaCha20-Poly1305）+ 计算链头（BLAKE2b-256）+ 签名（Ed25519）
   → 追加到 Data/ledger.esc
 ```
@@ -469,7 +469,7 @@ O(log n)；checkpoint 失效自动退回 O(n) 重放并重建——**正确性�
 | 删空 `Data/`         | 判定被删 → 从安全副本自动恢复        |
 | 连 `config.dat` 一起换 | 仍然被基准发现（基准不在 `Data/` 里） |
 | 把数据拷到别的电脑          | 机器指纹不同，验签失败             |
-| 读源码找改分接口           | 规则在 C++ 里，接口只接受“加几分”    |
+| 读源码找改分接口           | 规则在原生模块里，接口只接受“加几分” |
 
 **挡不住什么**（边界）：
 
@@ -508,7 +508,7 @@ config.dat → config.dat.bak → QSettings 隐蔽备份 → 旧版明文（一�
 | 用途                    | 位置 / 来源                              | 谁能看到       |
 | --------------------- | ------------------------------------ | ---------- |
 | 配置文件 `config.dat`     | `~/.classmanage_key`（32 字节，权限 `600`） | Python 侧   |
-| 事件链 `Data/ledger.esc` | 机器指纹派生，只存在于 C++ 进程内存                 | Python 拿不到 |
+| 事件链 `Data/ledger.esc` | 机器指纹派生，只存在于原生模块进程内存           | Python 拿不到 |
 
 事件链的密钥 = `BLAKE2b(机器 UUID ‖ 用户目录 ‖ 编译期盐)`，再由它派生加密钥与签名种子；
 进程退出即清零。把数据拷到别的电脑（或换用户），派生出的密钥不同，验签必然失败。
@@ -766,11 +766,11 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 ├── reading_tools/                   # 人工查看工具（不进测试套件）
 │   └── lookup_reading.py            # 查某字/名字的日语读音及数据来源
 ├── native/                          # 原生模块（只发布二进制；源码不进仓库）
-│   ├── LICENSE                      # 专有许可：随程序使用，禁止单独分发/逆向
+│   ├── LICENSE                      # 闭源 ARR：随程序使用，禁止单独分发/逆向
 │   ├── cmd_sign / cmd_verify         # 签名器 / 验证器（macOS 二进制）
 │   ├── cmd_sign.exe / cmd_verify.exe # 对应的 Windows 二进制
 │   └── native_backup/               # 二进制的可恢复备份（gz，见 namepicker/native_backup/）
-│       （构建定义 CMakeLists.txt 与源码 native/src/ 已 gitignore，不在仓库中）
+│       （模块闭源发布：仅二进制入库，源码与构建定义不在仓库中）
 ├── docs/images/                     # README 截图（由 tools/make_screenshots.py 生成）
 │
 ├── namepicker/                      # 主程序包
@@ -893,7 +893,7 @@ python tools/group_count_stress.py     # 组数（预设）功能 + 压力测试
 python tools/wipe_check.py             # 彻底重置：勾选项与逐项清空行为
 python tools/i18n_check.py             # 双语：默认组名、重启参数、长名字省略、双语日志(需要GUI)
 python tools/native_check.py           # 原生模块：状态机、规则拒绝、篡改/重排/换机器
-python tools/ledger_check.py           # 事件链：迁移、C++ 改分、回档检测、安全副本恢复
+python tools/ledger_check.py           # 事件链：迁移、原生模块改分、回档检测、安全副本恢复
 ```
 
 - `wipe_check` 现在覆盖：写盘失败必须被报告（只读目录）、失败后界面回到链上的真实数据、
@@ -967,16 +967,13 @@ CLASSMANAGE_THEME=dark python tools/make_screenshots.py   # 深色，输出 *-da
   `from _settings_isolation import isolate_settings; isolate_settings()`。
   忘掉的后果是改到用户真实设置（历史上出过「界面语言全变日语」的事故）；
   测试脚本已统一隔离，不会污染真实注册表 / plist。
-- **业务规则只在 C++ 里**：不要在图界面或 `ConfigStore` 里再判断“组号是否合法 /
-  分数是否超限”。新增操作走 `ConfigStore._ledger_apply(op, **kwargs)`，
-  由 `cmd_sign apply` 校验；被拒绝时返回 `False`，调用方必须放弃本次改动。
-- **改完 C++ 一定要重编两个平台**：`native/build_macos.sh` 与
-  `native/build_windows.sh`（zig 交叉编译，无需 MSVC / 管理员）。
-  libsodium 源码放在 `native/third_party/`（已 gitignore）。
-- **事件格式由 C++ 定义**：Python 只把 `record` 当不透明字节追加到
-  `Data/ledger.esc`，不要解析；需要状态就调 `cmd_verify state`。
-- **数值上限要对齐**：C++ 的 `MIN_GROUPS/MAX_GROUPS` 与 `config_store` 的
-  `MIN_GROUP_COUNT/MAX_GROUP_COUNT` 必须一致。
+- **原生模块是闭源交付物（All Rights Reserved）**：`native/` 只发布编译产物，
+  不接受二次开发或 PR；它调用的第三方库许可见 `THIRD-PARTY-NOTICES.md`。
+- **规则校验在原生模块，Python 侧不要重复判断**：界面与 `ConfigStore` 不再校验
+  “组号是否合法 / 分数是否超限”，新增操作走 `ConfigStore._ledger_apply(op, **kwargs)`，
+  被拒绝时返回 `False`，调用方必须放弃本次改动。事件记录对 Python 是不透明字节，
+  不要解析；需要状态就调 `cmd_verify state`。组数上限 `MIN_GROUP_COUNT/MAX_GROUP_COUNT`
+  必须与原生模块内置上限保持一致。
 - 打包相关：`config_store._app_dir()` 对 `.app` 有专门处理，避免把数据写进应用包内部；
   Windows 的 `.bat` 必须是**纯 ASCII + CRLF**（`.gitattributes` 已强制 `eol=crlf`），
   且 `REM` 行里不能出现未配对的圆括号 —— cmd 的括号配对统计会因此从行中间截断命令。
@@ -1066,18 +1063,10 @@ tasklist | findstr /I "python ClassManage"  # Windows
 
 ## 已知限制
 
-- **原生模块的字符串混淆挡不住编译器**：`OBF()` 的设计是「运行时异或」，
-  源码里的字符串字面量本身是编译期常量，编译器有权把它原样放进目标文件。
-  实测（clang，`-O0` 也一样）：`"cmenc001"`、`"BAD_SCORE"` 等仍能在
-  `cmd_sign` / `cmd_sign.exe` 里直接搜到。换过 `constexpr` / `volatile`
-  / `noinline` / `memcpy` / 逐字节 volatile 五种写法，都挡不住。
-  混淆器本身没有漏包 —— 源码确实被正确转写成 `\xNN` 形式。
-  这不是安全问题：**KDF 上下文是 libsodium 的公开常量名，不是密钥**；
-  `ObfStr` 的异或钥匙同样可以从二进制里还原。混淆从始至终的定位是
-  **抬高静态分析的成本，不是密码学保护**（见 `native/src/obf.hpp` 开头）。
+- **原生模块的字符串混淆挡不住静态分析**：实测在编译产物里仍能直接找到部分字符串常量，
+  混淆只抬高静态分析的成本，**不是密码学保护**；涉及的上下文标识是公开常量名，不是密钥。
+  这不是安全问题——同账户能调试时，运行中的密钥本来就可被提取（见下一条同账户限制）。
   `tools/tamper_check.py` 只把这一项记为提示，不判失败。
-  真想彻底隐藏，必须让源码里不存在该字面量（改成字节列表），
-  代价是 35 处调用点全部重写 —— 目前不做。
 - **未做代码签名/公证**：Windows 有 SmartScreen 提示，macOS 拷贝到别的机器需右键打开。
 - **不能交叉编译**：受限于 PyInstaller，macOS 上打不出 `.exe`，Windows 包必须在 Windows 上构建。
   （测试本身已可在无头环境运行：`tools/run_all_tests.py` 默认 offscreen。）
@@ -1092,7 +1081,7 @@ tasklist | findstr /I "python ClassManage"  # Windows
   菜单栏收起时状态项按系统设计就不显示 —— 这不是程序问题。此时可用悬浮球右键菜单，
   里面已包含托盘的全部动作（抽取名字 / 积分管理 / 打开面板 / 彻底重置 / 退出）。
   想要常驻可见，请在 系统设置 → 外观（或桌面与程序坞）关闭「自动隐藏菜单栏」。
-- **事件链也受同账户限制**：事件链的密钥由机器指纹派生、只存在于 C++ 进程内存，
+- **事件链也受同账户限制**：事件链的密钥由机器指纹派生、只存在于原生模块进程内存，
   不落盘；但若教师与学生共用同一个系统登录账户，能在这台机器上运行程序并调试的人，
   理论上仍可提取运行中的密钥。这是「单机 + 同账户」的前提决定的上限，不是实现缺陷。
 - **完整快照还原不在防护范围**：同时替换 `Data/`、`config.dat` 与 `~/.cache/classmanage/`
@@ -1136,14 +1125,15 @@ limitations under the License.
 - 不提供任何担保。
 
 **原生模块是另一套许可：** `native/` 下的编译产物
-（`cmd_sign` / `cmd_verify` 及其 `.exe`）**不属于 Apache-2.0**，而是专有许可：
-只能随本程序使用，禁止单独分发、反向工程或提取其中的算法与密钥。
-详见 [`native/LICENSE`](native/LICENSE)。
+（`cmd_sign` / `cmd_verify` 及其 `.exe`）为 **All Rights Reserved 的专有交付物**——
+只能随本程序使用，禁止单独分发、反向工程或二次开发。
+其调用的第三方库许可见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
 
 **关于依赖：** 本项目使用 **PySide6**（LGPL v3）与 **Qt 6**（LGPL v3），
 因此 Qt 部分要求**动态链接并允许用户替换 Qt 库**（安装包以目录形态分发即满足）。
 其余运行时依赖：shiboken6（LGPL v3）、cryptography（Apache-2.0 OR BSD-3-Clause）、
-cffi（MIT-0）、pycparser（BSD-3-Clause）、libsodium（ISC，静态链接进私有原生模块）、
+cffi（MIT-0）、pycparser（BSD-3-Clause）、原生模块调用的第三方库（见
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)），
 以及源码内置的 **pypinyin 0.55.0**（MIT，用于日语三行名的多音字语义判定，
 `vendor/pypinyin/`，不从 pip 安装）。
 
@@ -1393,7 +1383,7 @@ teacher stays in full-screen slides and interacts with the app like a remote con
 - Python 3.10+, PySide6 and cryptography (only needed when running from source).
 - The **native modules** `native/cmd_sign` and `native/cmd_verify` (`.exe` on Windows) must exist when running
   from source; without it the app degrades to read-only with a status-bar notice and does
-  not crash. See Development notes for how to build it.
+  not crash. Binaries ship with the app; no build is needed.
 
 ```bash
 pip install -r requirements.txt
@@ -1419,7 +1409,7 @@ a default list of the numbers 1–99 is generated.
 
 ### Download a ready-to-run build
 
-Current version: **4.1.2** (`VERSION = "4.1.2"` in `namepicker/about_dialog.py`).
+Current version: **5.0.0** (`VERSION = "5.0.0"` in `namepicker/about_dialog.py`).
 
 Grab it from **GitHub Releases** (if nothing is published yet, see
 [Packaging](#en-packaging) and build it yourself).
@@ -1501,7 +1491,7 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - "About": version, copyright, the no-warranty notice and the full Apache-2.0 text,
   (also available from the tray menu and the ball's right-click menu).
   The version has a **single source of truth**: only edit `VERSION` in
-  `namepicker/about_dialog.py` (currently `4.1.2`):
+  `namepicker/about_dialog.py` (currently `5.0.0`):
   - the Windows spec substitutes it into the `version_info.txt` template and writes
     `version_info.generated.txt` for PyInstaller (the template is no longer edited by hand);
   - the macOS spec reads it directly for `CFBundleShortVersionString` / `CFBundleVersion`.
@@ -1641,7 +1631,7 @@ Every score / group-name / group-count change goes through the native modules `c
 
 ```text
 UI action
-  → C++ validates the rules (group 1..24, score ±1,000,000, name length)
+  → the native module validates the rules (group 1..24, score ±1,000,000, name length)
   → encrypt (XChaCha20-Poly1305) + chain head (BLAKE2b-256) + sign (Ed25519)
   → append to Data/ledger.esc
 ```
@@ -1668,7 +1658,7 @@ scores.
 | Delete `Data/` entirely                   | detected as deleted → restored from shadow             |
 | Replace `config.dat` too                  | still caught, because the anchor is not inside `Data/` |
 | Copy the data to another machine          | different machine fingerprint, signature fails         |
-| Read the source to find a "set score" API | rules live in C++; the API only accepts deltas         |
+| Read the source to find a "set score" API | rules live in the native module; the API only accepts deltas |
 
 **What it does not stop** (the boundary):
 
@@ -2000,12 +1990,12 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   └── fonts/                       # Noto Sans CJK JP font + OFL licence
 ├── reading_tools/                   # human-facing inspect tools (not in the test suite)
 │   └── lookup_reading.py            # look up a character's Japanese reading + its source table
-├── native/                          # native modules (binaries only; source not in repo)
+├── native/                          # native modules (closed-source release: binaries only, no sources or build definitions in the repo)
 │   ├── LICENSE                      # proprietary licence: use with the app, no redistribution
 │   ├── cmd_sign / cmd_verify         # signer / verifier (macOS binaries)
 │   ├── cmd_sign.exe / cmd_verify.exe # Windows binaries
 │   └── native_backup/               # recoverable gz copies (see namepicker/native_backup/)
-│       (build definition CMakeLists.txt and native/src/ are gitignored, not in the repo)
+│       (closed-source release: binaries only, no sources or build definitions in the repo)
 ├── docs/images/                     # README screenshots (generated by tools/make_screenshots.py)
 │
 ├── namepicker/                      # main package
@@ -2131,7 +2121,7 @@ python tools/group_count_stress.py     # group count + stress test (100 rounds)
 python tools/wipe_check.py             # full reset: selection and per-part clearing
 python tools/i18n_check.py             # trilingual: default group names, live language switch, long-name elision, bilingual log (GUI required)
 python tools/native_check.py           # native module: state machine, rule rejections, tamper/reorder/other-machine
-python tools/ledger_check.py           # event chain: migration, C++ scoring, rollback detection, shadow restore
+python tools/ledger_check.py           # event chain: migration, native-module scoring, rollback detection, shadow restore
 ```
 
 - `wipe_check` now also covers: a failed write must be reported (read-only directory),
@@ -2212,18 +2202,15 @@ desktop, and it uses a temporary directory instead of your real config.
   top. Forgetting it writes the user's real settings (there was an incident where the UI
   language all turned Japanese); test scripts already isolate, so the real registry / plist
   stay clean.
-- **Business rules live only in C++**: do not re-check "group in range / score limit" in
-  the UI or in `ConfigStore`. New operations go through
-  `ConfigStore._ledger_apply(op, **kwargs)`, validated by `cmd_sign apply`; a rejection
-  returns `False` and the caller must drop the change.
-- **Rebuild both native binaries after touching the C++**: `native/build_macos.sh` and
-  `native/build_windows.sh` (zig cross-compile, no MSVC or admin rights needed). The
-  libsodium sources live in `native/third_party/` (git-ignored).
-- **The event format is defined in C++**: Python treats `record` as opaque bytes and
-  appends them to `Data/ledger.esc`; ask `cmd_verify state` for the state instead of
-  parsing events.
-- **Keep the limits in sync**: `MIN_GROUPS`/`MAX_GROUPS` in C++ and
-  `MIN_GROUP_COUNT`/`MAX_GROUP_COUNT` in `config_store` must match.
+- **The native modules are closed-source deliverables (All Rights Reserved)**: `native/`
+  ships compiled binaries only — no secondary development, no PRs. Third-party library
+  licenses used by them are listed in `THIRD-PARTY-NOTICES.md`.
+- **Rule validation happens in the native modules; do not duplicate it in Python**: the
+  UI and `ConfigStore` never re-check "group in range / score limit". New operations go
+  through `ConfigStore._ledger_apply(op, **kwargs)`; a rejection returns `False` and the
+  caller must drop the change. Event records are opaque bytes to Python — do not parse
+  them; ask `cmd_verify state` for the state. The group-count limits
+  `MIN_GROUP_COUNT`/`MAX_GROUP_COUNT` must stay in sync with the built-in native limits.
 - Packaging: `config_store._app_dir()` special-cases `.app` so data never ends up inside
   the bundle. Windows `.bat` files must be **pure ASCII + CRLF** (`.gitattributes` forces
   `eol=crlf`) and `REM` lines must not contain unbalanced parentheses — cmd's parenthesis
@@ -2344,19 +2331,12 @@ ASCII + CRLF.
 
 ## Known limitations
 
-- **String obfuscation in the native module does not defeat the compiler**: `OBF()` works
-  by XOR-ing at *run time*, but a string literal in the source is a compile-time constant
-  and the compiler is free to place it in the object file as-is. Measured with clang (also
-  at `-O0`): `"cmenc001"`, `"BAD_SCORE"` etc. are still directly findable inside
-  `cmd_sign` / `cmd_sign.exe`. Five different formulations (`constexpr`, `volatile`,
-  `noinline`, `memcpy`, per-byte volatile) all leaked. The obfuscator is not at fault —
-  the sources really are rewritten into `\xNN` form.
-  This is not a security hole: the KDF context is a *public libsodium constant name*, not
-  a key, and the `ObfStr` XOR key can itself be recovered from the binary. Obfuscation has
-  always been positioned as **raising the cost of static analysis, not cryptography**
-  (see the header of `native/src/obf.hpp`). `tools/tamper_check.py` reports this as a note
-  rather than a failure. Truly hiding it would require eliminating the literal from the
-  source altogether (byte lists), at the cost of rewriting 35 call sites — not done.
+- **String obfuscation in the native module does not stop static analysis**: measurements
+  found some string constants still directly visible in the compiled artifacts. Obfuscation
+  only **raises the cost of static analysis, not cryptography**; the context identifiers
+  involved are public constants, not keys. This is not a security hole — anyone who can
+  debug under the same account can extract the running key anyway (see the same-account
+  limitation below). `tools/tamper_check.py` reports this as a note, not a failure.
 - **No code signing / notarisation**: Windows shows SmartScreen, and macOS requires
   right-click → Open when the app is copied to another machine.
 - **No cross-compilation**: PyInstaller does not support it — on macOS you cannot produce
@@ -2379,7 +2359,7 @@ ASCII + CRLF.
   always visible, disable "Automatically hide the menu bar" in System Settings →
   Appearance (or Desktop & Dock).
 - **The event chain is limited by the same account too**: its key is derived from the
-  machine fingerprint and only ever exists in the C++ process memory (never on disk). If a
+  machine fingerprint and only ever exists in the native module's process memory (never on disk). If a
   teacher and students share one system login, someone who can run and debug programs on
   that machine could in principle extract the key while it is in use. That is the ceiling
   imposed by "single machine + shared account", not an implementation flaw.
@@ -2432,17 +2412,19 @@ limitations under the License.
 - There is no warranty.
 
 **The native module uses a different license:** the compiled artifacts under `native/`
-(`cmd_sign` / `cmd_verify` and their `.exe` builds) are **not** Apache-2.0. They are proprietary and may
-only be used together with this application; standalone distribution, reverse
-engineering and extracting their algorithms or keys are prohibited. See
-[`native/LICENSE`](native/LICENSE).
+(`cmd_sign` / `cmd_verify` and their `.exe` builds) are **proprietary, All Rights
+Reserved** — they may only be used together with this application; standalone
+distribution, reverse engineering and secondary development are prohibited.
+Third-party library licenses used by them are listed in
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
 **About the dependencies:** this project uses **PySide6** (LGPL v3) and **Qt 6**
 (LGPL v3). The Qt part therefore requires **dynamic linking and replaceable Qt
 libraries**, which the directory-style installer satisfies. The other runtime
 dependencies are shiboken6 (LGPL v3), cryptography (Apache-2.0 OR BSD-3-Clause),
-cffi (MIT-0), pycparser (BSD-3-Clause), libsodium (ISC, statically linked into the
-proprietary native module), and vendored **pypinyin 0.55.0** (MIT, under
+cffi (MIT-0), pycparser (BSD-3-Clause), third-party libraries used by the native module
+(see [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)), and vendored
+**pypinyin 0.55.0** (MIT, under
 `vendor/pypinyin/`, no pip install) for Japanese polyphone disambiguation.
 
 **Bundled data and their licences:**

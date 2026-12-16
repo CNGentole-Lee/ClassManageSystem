@@ -325,9 +325,12 @@ jobs:
         run: |
           set -euo pipefail
           {
-            # 策划版说明（release-notes/<版本>.md 存在则置于最前）
-            NOTES="release-notes/${{ steps.meta.outputs.version }}.md"
+            # 策划版说明（release-notes/V<版本>.md 存在则置于最前；兼容无 V 命名）
+            VER="${{ steps.meta.outputs.version }}"
+            NOTES="release-notes/V${VER}.md"
+            [ -f "$NOTES" ] || NOTES="release-notes/${VER}.md"
             if [ -f "$NOTES" ]; then
+              echo "including release notes from $NOTES" >&2
               cat "$NOTES"
               echo
               echo "---"
