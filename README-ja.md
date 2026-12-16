@@ -2,6 +2,10 @@
   互達：README.md（中文/English） · README-ja.md（本文） · THIRD-PARTY-NOTICES.md（ライセンス）
 -->
 
+> **日本語**: 本ドキュメントは AI により生成され未レビューです。英語版と本文に食い違いや曖昧さがある場合は、常に英語版 README.md を正としてください。
+>
+> **English**: This document is AI-generated and unreviewed. If it conflicts with or is ambiguous against the English README.md, the English version always wins.
+
 ---
 
 # ClassManageSystem — 日本語版
