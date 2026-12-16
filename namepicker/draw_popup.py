@@ -108,6 +108,7 @@ class DrawResultPopup(QWidget):
         )
         self._close_btn.setStyleSheet("""
             QPushButton {
+                padding: 0px;
                 background: rgba(255, 255, 255, 38);
                 color: #ffffff;
                 border: 1px solid rgba(255, 255, 255, 105);

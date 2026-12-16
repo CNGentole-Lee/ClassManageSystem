@@ -69,6 +69,10 @@ LANG = (os.environ.get("CLASSMANAGE_LANG") or "zh").lower()
 LANG_SUFFIX = "" if LANG.startswith("zh") else (f"-{LANG[:2]}")
 SUFFIX = THEME_SUFFIX + LANG_SUFFIX
 os.environ["CLASSMANAGE_LANG"] = LANG
+# 日语界面变体默认开启「日语三行名」，否则抽选弹窗截出来只是中文单行，
+# 展示不出三行卡（可用显式 CLASSMANAGE_JA=0 关闭）。
+if LANG.startswith("ja"):
+    os.environ.setdefault("CLASSMANAGE_JA", "1")
 
 SAMPLE_NAMES = ["张伟", "李娜", "王强", "刘洋", "陈静", "杨帆", "赵磊", "黄婷",
                 "周涛", "吴敏", "徐鹏", "孙悦", "马超", "朱琳", "胡军", "郭燕"]
@@ -309,9 +313,26 @@ def main() -> int:
     popup = DrawResultPopup()
     popup.set_name_pool(SAMPLE_NAMES)
     popup.move(OFFSCREEN, OFFSCREEN)
-    popup.show_results(["张伟", "李娜", "王强", "刘洋", "陈静"])
-    process(app, 2600)                      # > ROLL_DURATION_MS(1800) + 揭晓延时
-    save(popup, "draw-popup.png", scale=1)
+    # 离屏虚拟屏在 QT_SCALE_FACTOR=4 下只有 200×200 逻辑像素，会误触发
+    # “小屏缩字号/缩格子/缩弹窗宽度”，把日语三行卡压窄截断；截图时绕过屏幕尺寸适配。
+    orig_clamp = DrawResultPopup._clamp_to_screen
+    orig_resize = DrawResultPopup._resize_for
+    DrawResultPopup._clamp_to_screen = lambda self, cols, cw, ch, fs: (cw, ch, fs)
+
+    def _resize_desktop(self, count: int) -> None:
+        rows = (count + self._columns - 1) // self._columns
+        width = max(380, self._columns * self._cell_width + 56)
+        height = 104 + rows * self._cell_height + 44
+        self.setFixedSize(width, height)
+
+    DrawResultPopup._resize_for = _resize_desktop
+    try:
+        popup.show_results(["张伟", "李娜", "王强", "刘洋", "陈静"])
+        process(app, 2600)                  # > ROLL_DURATION_MS(1800) + 揭晓延时
+        save(popup, "draw-popup.png", scale=1)
+    finally:
+        DrawResultPopup._clamp_to_screen = orig_clamp
+        DrawResultPopup._resize_for = orig_resize
     popup._on_close()
 
     # --- 关于窗口（以前没进脚本，README 里一直是旧图）---

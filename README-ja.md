@@ -317,7 +317,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
   「歓楽／天楽」は RAKU（歓楽の詞源）と読まれます。同じ文字が名前によって違う読みになります。
 - よくある姓は 100 姓の定型読み表（漢音優先）を使用し、それ以外は Unihan の音読み表にフォールバックします。
 - 音読みが見つからない文字は中国語一行にフォールバックします。ポップアップは出さず、推測もしません。
-- フォント `Noto Sans CJK JP`（OFL-1.1）を同梱。データ出所とライセンスは
+- フォント `Noto Sans CJK SC`（メイン）と `Noto Sans CJK JP`（フォールバック）（OFL-1.1）を同梱。データ出所とライセンスは
   [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) と `resources/data/SOURCE.json` を参照してください。
 
 ---
@@ -331,7 +331,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 | インタラクション | パラメータ | 実装 |
 | --- | --- | --- |
 | 押下スケール | 0.95 · 押下 110ms OutCubic / 離す 180ms OutBack | QStyle 描画 + painter transform、静止時はオーバーヘッドゼロ |
-| 得点 CountUp | 350ms OutCubic、連打時は現在値から継続 | カスタム Property + QTimer 16ms 補間 |
+| 得点 CountUp | 350ms OutCubic、連打時は現在値から継続 | カスタム Property（`shownScore`）+ QPropertyAnimation 350ms |
 | パネル収納 / 展開 | Dock Genie：列単位の連続変形 480ms（ベジェ弧 + OutBack オーバーシュート）+ ボール受信パルス 1.14→1.0 | ビットマップ列ワープ、二重 smoothstep（両端速度ゼロ＝突起なし） |
 | 抽選発表 | ローリング末尾 6 tick で 60→150ms 徐伸；カード 220ms OutCubic フェード + 40ms/枚 stagger | glyph cache 描画 |
 | 日本語三行名 | roma 0.6x / kana 1.0x / zh 0.75x、字形キャッシュ命中描画 | glyph cache |
@@ -345,7 +345,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 
 | シナリオ | 実測 |
 | --- | --- |
-| ローリング描画 1 フード `_apply` | 中央値 0.0049ms —— 字形キャッシュ命中率 99.5% |
+| ローリング描画 1 フレーム `_apply` | 中央値 0.0049ms —— 字形キャッシュ命中率 99.5% |
 | 6 カード × 180 フレーム | 0.0259ms/フレーム（旧実装 0.3ms → **約 12 倍**） |
 | 得点パネル 100 連打（アニメ＋永続化込み） | 1 イベント ≤0.9ms、UI フリーズなし |
 
@@ -356,7 +356,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 | 加点エンドツーエンド（チェーン 145 件 · ログ 400 件 · 3 コピー + 設定フラッシュ） | 定常 **5.0ms** / 初回 13.5ms（checkpoint 構築） |
 | checkpoint なし全チェーン再生 | 約 0.08ms/件 → 1,000 件で約 80ms（checkpoint が存在する理由） |
 | 常駐 native プロセス | fork/exec 約 2.2ms を削減；**ウォッチドッグ自動降格** —— UI スレッドは native 停滞で固まることはありません |
-| 操作ログ | バックグラウンド非同期キュー（400 件上限）、UI スレッドを占有しない |
+| 操作ログ | LG3 ブロック追記、main + `.bak` を同期書き込み（400 件上限）；hidden コピーはダーティフラグで読み取り前／終了時に遅延補写 |
 
 **計算量の証明**（O(1)/O(log n) の根拠）：加点は署名レコード 1 件の追記 + 約 1KB の
 checkpoint 読み（`_ck_usable` は `anchor.chain_size` による O(1) 信頼判定）；MMR 追加は
@@ -528,7 +528,7 @@ bash packaging/macos/build.command
 ├── resources/
 │   ├── data/                        # 音読み表・字形正規化・姓・詞源ブリッジ + SOURCE.json
 │   │                                # 詳細は resources/data/README.md（大表は生成物）
-│   └── fonts/                       # Noto Sans CJK JP フォント + OFL ライセンス
+│   └── fonts/                       # Noto Sans CJK SC / JP フォント + OFL ライセンス
 ├── reading_tools/                   # 人間向けの調査ツール（テストスイートには含まない）
 │   └── lookup_reading.py            # 漢字の日本語読みと出所テーブルを調べる
 ├── native/                          # ネイティブモジュール（バイナリのみ、ソース非公開）
@@ -718,7 +718,7 @@ cryptography（Apache-2.0 OR BSD-3-Clause）、cffi（MIT-0）、pycparser（BSD
 
 **同梱データとライセンス**：
 
-- **Noto Sans CJK JP フォント**（`resources/fonts/`）—— SIL Open Font License 1.1、
+- **Noto Sans CJK SC / JP フォント**（`resources/fonts/`、SC メイン・JP フォールバック）—— SIL Open Font License 1.1、
   全文は `resources/fonts/OFL-LICENSE.txt`；
 - **Unihan 音読み／字形データ**（`resources/data/ja_on.json`、`variant.json`）——
   Unicode License v3、全文は `resources/data/UNICODE-LICENSE.txt`；

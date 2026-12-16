@@ -340,7 +340,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 | 交互 | 参数 | 实现 |
 | --- | --- | --- |
 | 按压缩放 | 0.95 · 按下 110ms OutCubic / 松开 180ms OutBack 回弹 | QStyle 自绘 + painter transform，静止态零开销 |
-| 分数 CountUp | 350ms OutCubic，连续点击从动画当前值续走不跳变 | 自定义 Property + QTimer 16ms 插值 |
+| 分数 CountUp | 350ms OutCubic，连续点击从动画当前值续走不跳变 | 自定义 Property（`shownScore`）+ QPropertyAnimation 350ms |
 | 面板收起 / 打开 | Dock Genie：逐列连续变形 480ms（贝塞尔弧线甩鞭 + OutBack 过冲回落）+ 悬浮球接收脉冲 1.14→1.0 | 位图列级 warp，全局/逐列双重 smoothstep（两端零速，无突跳） |
 | 抽选揭晓 | 滚动末 6 tick 间隔 60→150ms 渐增收束；卡片 220ms OutCubic 淡入 + 40ms/张 stagger | 位图缓存渲染 |
 | 日语三行名 | roma 0.6x / kana 1.0x / zh 0.75x 字号层级，字形缓存命中渲染 | glyph cache |
@@ -364,7 +364,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 | 加分端到端（链 145 条 · 日志 400 条 · 3 副本 + 配置落盘） | 稳态 **5.0ms** / 首次 13.5ms（建 checkpoint） |
 | 无 checkpoint 全链重放 | ~0.08ms/条 → 1000 条链 ≈80ms（这就是 checkpoint 的存在意义） |
 | serve 常驻 native 进程 | 省每次 fork/exec ≈2.2ms；**看门狗超时自动降级**一次性调用——UI 线程绝不因 native 卡死 |
-| 操作日志 | 后台队列异步写（400 条上限），不占 UI 线程 |
+| 操作日志 | LG3 块追加，同步写主文件 + `.bak`（≤400 条）；hidden 副本用脏标记延迟到读取前/退出补写 |
 
 **复杂度证明**（对应下表 O(1)/O(log n) 的依据）：加分只追加签名记录 + 读约 1KB
 checkpoint（`_ck_usable` 用 `anchor.chain_size` 做 O(1) 信任判断）；MMR 追加
@@ -413,7 +413,7 @@ O(log n)；checkpoint 失效自动退回 O(n) 重放并重建——**正确性�
   同一个字在不同名字里能判出不同读音。
 - 常见姓氏用定型读音表（100 姓，汉音优先）；其余字查 Unihan 音读表兜底。
 - 查不到音读的字回退中文单行，不弹窗、不猜。
-- 字体 `Noto Sans CJK JP`（OFL-1.1）随包；数据源与许可见
+- 字体 `Noto Sans CJK SC`（主）与 `Noto Sans CJK JP`（兜底）（OFL-1.1）随包；数据源与许可见
   [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) 与
   `resources/data/SOURCE.json`。
 
@@ -762,7 +762,7 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 ├── resources/                       # 随包只读数据（手动放 onedir 整目录）
 │   ├── data/                        # 音读表/字形归一/姓氏/词源桥 + SOURCE.json + Unicode 许可
 │   │                                # 详见 resources/data/README.md（大表勿手改）
-│   └── fonts/                       # Noto Sans CJK JP 字体 + OFL 许可
+│   └── fonts/                       # Noto Sans CJK SC / JP 双字体 + OFL 许可
 ├── reading_tools/                   # 人工查看工具（不进测试套件）
 │   └── lookup_reading.py            # 查某字/名字的日语读音及数据来源
 ├── native/                          # 原生模块（只发布二进制；源码不进仓库）
@@ -1139,7 +1139,7 @@ cffi（MIT-0）、pycparser（BSD-3-Clause）、原生模块调用的第三方�
 
 **随包数据及其许可：**
 
-- **Noto Sans CJK JP 字体**（`resources/fonts/`，日语卡片字形）——
+- **Noto Sans CJK SC / JP 字体**（`resources/fonts/`，日语卡片字形；SC 为主、JP 兜底）——
   SIL Open Font License 1.1，全文见 `resources/fonts/OFL-LICENSE.txt`；
 - **Unihan 音读/字形数据**（`resources/data/ja_on.json`、`variant.json`）——
   Unicode License v3，全文见 `resources/data/UNICODE-LICENSE.txt`；
@@ -1516,7 +1516,7 @@ calibrated (`anim.py` / `genie.py` / `glyph_cache.py`):
 | Interaction | Parameters | Implementation |
 | --- | --- | --- |
 | Press scale | 0.95 · 110ms OutCubic down / 180ms OutBack release | QStyle painting + painter transform; zero cost at rest |
-| Score CountUp | 350ms OutCubic; rapid clicks continue from the animated value | custom Property + QTimer 16ms interpolation |
+| Score CountUp | 350ms OutCubic; rapid clicks continue from the animated value | custom Property (`shownScore`) + QPropertyAnimation 350ms |
 | Panel close / open | Dock Genie: per-column continuous warp 480ms (bezier arc whip + OutBack overshoot) + floating-ball receive pulse 1.14→1.0 | bitmap column warp, double smoothstep (zero velocity at both ends — no jump) |
 | Reveal | last 6 ticks stretch 60→150ms; cards 220ms OutCubic fade-in + 40ms stagger | glyph-cache rendering |
 | Japanese 3-line names | roma 0.6x / kana 1.0x / zh 0.75x hierarchy, glyph-cache hit rendering | glyph cache |
@@ -1541,7 +1541,7 @@ is 124×64px (title bar), which *would* cause a visible jump if uncorrected.
 | Score change end-to-end (145-entry chain · 400-entry log · 3 copies + config flush) | steady-state **5.0ms** / first hit 13.5ms (checkpoint build) |
 | Full-chain replay without checkpoint | ~0.08ms/entry → ≈80ms at 1,000 entries (this is why the checkpoint exists) |
 | Resident native server | saves ≈2.2ms fork/exec per op; **watchdog auto-degrades** to one-shot — the UI thread can never hang on a wedged native call |
-| Operation log | async background queue (400-entry cap), off the UI thread |
+| Operation log | LG3 block append; synchronous main + `.bak` writes (≤400 entries); hidden copy deferred by a dirty flag until read/exit |
 
 **Complexity proof** backing the O(1)/O(log n) table: a score change appends one signed
 record + reads ~1KB checkpoint (`_ck_usable` trusts it via an O(1) `anchor.chain_size`
@@ -1602,7 +1602,7 @@ smaller)**, with sizes always romaji < Chinese < kana.
 - Common surnames use a fixed 100-surname table (kan-on first); other characters fall
   back to Unihan's on-readings.
 - Characters with no on-reading fall back to a single Chinese line — no popup, no guess.
-- Font `Noto Sans CJK JP` (OFL-1.1) is bundled; data sources and licences are in
+- Fonts `Noto Sans CJK SC` (primary) and `Noto Sans CJK JP` (fallback) (OFL-1.1) are bundled; data sources and licences are in
   [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and `resources/data/SOURCE.json`.
 
 | Chinese UI                                            | English UI                                               |
@@ -1987,7 +1987,7 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 ├── resources/                       # bundled read-only data (manual copy into onedir)
 │   ├── data/                        # on-reading/variant/surname/bridge tables + SOURCE.json
 │   │                                # see resources/data/README.md (large tables: generated)
-│   └── fonts/                       # Noto Sans CJK JP font + OFL licence
+│   └── fonts/                       # Noto Sans CJK SC / JP fonts + OFL licence
 ├── reading_tools/                   # human-facing inspect tools (not in the test suite)
 │   └── lookup_reading.py            # look up a character's Japanese reading + its source table
 ├── native/                          # native modules (closed-source release: binaries only, no sources or build definitions in the repo)
@@ -2429,8 +2429,8 @@ cffi (MIT-0), pycparser (BSD-3-Clause), third-party libraries used by the native
 
 **Bundled data and their licences:**
 
-- **Noto Sans CJK JP font** (`resources/fonts/`, Japanese card glyphs) — SIL Open
-  Font License 1.1, full text in `resources/fonts/OFL-LICENSE.txt`;
+- **Noto Sans CJK SC / JP fonts** (`resources/fonts/`, Japanese card glyphs; SC primary,
+  JP fallback) — SIL Open Font License 1.1, full text in `resources/fonts/OFL-LICENSE.txt`;
 - **Unihan on-reading / variant data** (`resources/data/ja_on.json`, `variant.json`) —
   Unicode License v3, full text in `resources/data/UNICODE-LICENSE.txt`;
 - **Self-compiled reading tables** (surnames / reading fixes / etymology bridge) —

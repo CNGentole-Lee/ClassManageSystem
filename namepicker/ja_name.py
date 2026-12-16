@@ -54,7 +54,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QFontDatabase, QFont, QFontMetrics, QPixmap, QPainter, QColor
 from PySide6.QtWidgets import QApplication, QLabel, QSizePolicy, QVBoxLayout, QWidget
 from .glyph_cache import GlyphCache
@@ -390,7 +390,9 @@ def _render_line(text: str, family: str, px: int, weight: int, color: str, dpr: 
     painter.setRenderHint(QPainter.TextAntialiasing)
     painter.setFont(font)
     painter.setPen(QColor(color))
-    painter.drawText(pm.rect(), Qt.AlignCenter, text)
+    # 逻辑坐标绘制：pm 设了 devicePixelRatio(dpr)， painter 坐标按逻辑像素算；
+    # 不能用 pm.rect()（设备像素 rect），否则 DPR>1 时文字被居中到画布外→空白。
+    painter.drawText(QRectF(0, 0, w, h), Qt.AlignCenter, text)
     painter.end()
     return pm
 
