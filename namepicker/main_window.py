@@ -24,6 +24,8 @@ from .history_model import HistoryModel
 from . import about_dialog, dialogs, i18n, theme, wipe_dialog
 from .config_store import app_name
 from .i18n import tr
+from .anim import PressScaleButton
+from . import genie
 
 #: 开机自启动时附带的参数：只出悬浮球，不弹管理面板。
 #: 老师开机是为了上课，不是改配置；面板要用时点悬浮球右键。
@@ -70,6 +72,7 @@ class MainWindow(QMainWindow):
 
     def set_ball(self, ball) -> None:
         self._ball = ball
+        genie.register_ball(ball)
 
     def set_points_window(self, window) -> None:
         self._points_window = window
@@ -106,7 +109,7 @@ class MainWindow(QMainWindow):
         self._file_path_edit.setReadOnly(True)
         self._file_path_edit.setPlaceholderText(tr("选择名单文件 (.txt)...", "Choose a name list (.txt)...", "名簿ファイルを選択 (.txt)..."))
 
-        self._browse_btn = QPushButton(tr("浏览...", "Browse...", "参照..."))
+        self._browse_btn = PressScaleButton(tr("浏览...", "Browse...", "参照..."))
         self._browse_btn.clicked.connect(self._browse_file)
 
         # 存引用，否则 retranslate 够不到（语言切换残留）
@@ -134,12 +137,12 @@ class MainWindow(QMainWindow):
         self._range_end.setFixedWidth(80)
         range_row.addWidget(self._range_end)
 
-        self._gen_range_btn = QPushButton(tr("确认", "Apply", "適用"))
+        self._gen_range_btn = PressScaleButton(tr("确认", "Apply", "適用"))
         self._gen_range_btn.setToolTip(tr("按数字范围生成名单（覆盖当前名单）", "Generate a numeric name list (replaces the current list)", "数値範囲で名簿を生成（現在の名簿を上書き）"))
         self._gen_range_btn.clicked.connect(self._on_generate_range)
         range_row.addWidget(self._gen_range_btn)
 
-        self._reset_btn = QPushButton(tr("重置为学号", "Reset to IDs", "学籍番号にリセット"))
+        self._reset_btn = PressScaleButton(tr("重置为学号", "Reset to IDs", "学籍番号にリセット"))
         self._reset_btn.setToolTip(tr("重置为默认 1-99 数字学号名单", "Reset to the default 1-99 numeric list", "既定の 1～99 の学籍番号名簿にリセット"))
         self._reset_btn.clicked.connect(self._on_reset_to_numbers)
         range_row.addWidget(self._reset_btn)
@@ -239,12 +242,12 @@ class MainWindow(QMainWindow):
 
         bottom_layout.addStretch()
 
-        self._points_btn = QPushButton(tr("积分管理", "Points", "ポイント管理"))
+        self._points_btn = PressScaleButton(tr("积分管理", "Points", "ポイント管理"))
         self._points_btn.setToolTip(tr("打开小组积分面板（也可右键悬浮球 → 积分管理）", "Open the points panel (or right-click the ball → Points)", "グループポイント画面を開く（フローティングボールを右クリック → ポイント管理 でも可）"))
         self._points_btn.clicked.connect(self._on_open_points)
         bottom_layout.addWidget(self._points_btn)
 
-        self._ball_toggle_btn = QPushButton(tr("隐藏悬浮球", "Hide ball", "フローティングボールを隠す"))
+        self._ball_toggle_btn = PressScaleButton(tr("隐藏悬浮球", "Hide ball", "フローティングボールを隠す"))
         self._ball_toggle_btn.setCheckable(True)
         self._ball_toggle_btn.setChecked(True)
         self._ball_toggle_btn.toggled.connect(self._on_toggle_ball)
@@ -262,19 +265,19 @@ class MainWindow(QMainWindow):
         self._lang_combo.currentIndexChanged.connect(self._on_language_changed)
         bottom_layout.addWidget(self._lang_combo)
 
-        self._about_btn = QPushButton(tr("关于", "About", "バージョン情報"))
+        self._about_btn = PressScaleButton(tr("关于", "About", "バージョン情報"))
         self._about_btn.setToolTip(tr("版本、版权与许可证（Apache-2.0）",
                                 "Version, copyright and license (Apache-2.0)", "バージョン・著作権・ライセンス (Apache-2.0)"))
         self._about_btn.clicked.connect(self._on_about)
         bottom_layout.addWidget(self._about_btn)
 
-        self._export_btn = QPushButton(tr("导出", "Export", "エクスポート"))
+        self._export_btn = PressScaleButton(tr("导出", "Export", "エクスポート"))
         self._export_btn.setToolTip(tr("把当前组名与分数存成 JSON 文件（可手工查看）",
                                  "Save current group names and scores as a JSON file", "現在のグループ名とスコアを JSON ファイルに保存（手動で確認可能）"))
         self._export_btn.clicked.connect(self._on_export)
         bottom_layout.addWidget(self._export_btn)
 
-        self._import_btn = QPushButton(tr("导入", "Import", "インポート"))
+        self._import_btn = PressScaleButton(tr("导入", "Import", "インポート"))
         self._import_btn.setToolTip(tr("从 JSON 快照恢复组名与分数（需要你确认信任）",
                                  "Restore group names and scores from a JSON snapshot "
                                  "(you must confirm you trust it)", "JSON スナップショットからグループ名とスコアを復元（信頼の確認が必要）"))
@@ -284,7 +287,7 @@ class MainWindow(QMainWindow):
         # 预设（分组制）：课前点一下换一套「谁在哪一组」的规则。
         # 入口同时放在这里、悬浮球右键和托盘菜单 —— 三条路都能到，
         # 因为老师的习惯各不相同，而且 macOS 上没有 Dock 图标。
-        self._profile_btn = QPushButton(tr("预设", "Profiles", "プリセット"))
+        self._profile_btn = PressScaleButton(tr("预设", "Profiles", "プリセット"))
         self._profile_btn.setToolTip(
             tr("管理课堂预设：把学生分到各组，课前切换",
                "Manage classroom profiles: assign students to groups and switch "
@@ -292,7 +295,7 @@ class MainWindow(QMainWindow):
         self._profile_btn.clicked.connect(self._on_profiles)
         bottom_layout.addWidget(self._profile_btn)
 
-        self._clear_btn = QPushButton(tr("清空历史", "Clear history", "履歴を消去"))
+        self._clear_btn = PressScaleButton(tr("清空历史", "Clear history", "履歴を消去"))
         self._clear_btn.clicked.connect(self._on_clear_history)
         bottom_layout.addWidget(self._clear_btn)
 
@@ -650,7 +653,8 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, tr("提示", "Notice", "お知らせ"),
                                     tr("积分面板尚未就绪。", "The points panel is not ready.", "ポイント画面がまだ準備できていません。"))
             return
-        self._points_window.show_and_activate()
+        if not genie.spit_out(self._points_window):
+            self._points_window.show_and_activate()
 
     def _on_toggle_ball(self, checked: bool) -> None:
         if self._ball is None:
@@ -849,8 +853,9 @@ class MainWindow(QMainWindow):
         self._history_model.refresh()
 
     def _show_from_tray(self) -> None:
-        self.showNormal()
-        self.activateWindow()
+        if not genie.spit_out(self):
+            self.showNormal()
+            self.activateWindow()
 
     def _tray_draw(self) -> None:
         self._engine.draw_name()
@@ -1014,7 +1019,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         if self._tray_icon and self._tray_icon.isVisible():
-            self.hide()
+            if not genie.suck_in(self):
+                self.hide()
             self._tray_icon.showMessage(
                 app_name(),
                 tr("程序已最小化到系统托盘，点击托盘图标可重新打开。",

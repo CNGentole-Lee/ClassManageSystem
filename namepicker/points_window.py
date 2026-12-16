@@ -10,7 +10,9 @@ config.ini 只是查看副本）。分数以事件链重放结果为准，跨重
 「小组数量...」旁边的「操作日志」按钮（见 _LogViewerDialog）。
 """
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal, Property, QPropertyAnimation, QEasingCurve
+from .anim import PressScaleButton
+from . import genie
 from PySide6.QtGui import QAction, QFontDatabase
 from PySide6.QtWidgets import (
     QWidget, QFrame, QLabel, QPushButton, QGridLayout, QVBoxLayout,
@@ -134,6 +136,7 @@ class GroupCard(QFrame):
         self._badge_timer.setSingleShot(True)
         self._badge_timer.timeout.connect(self._clear_badge)
 
+        self._shown = 0.0          # CountUp 当前显示值（动画起点）
         self.set_score(score)
         self.set_selected(False)
 
@@ -152,6 +155,12 @@ class GroupCard(QFrame):
         score_row = QHBoxLayout()
         score_row.setSpacing(4)
         score_row.addStretch()
+
+        # 左镜像占位：与右侧 38px 徽标区对称 —— 分数数字严格居中，
+        # 且徽标出现/消失时数字不左右跳动（否则每次加分数字会横跳 21px）。
+        self._badge_spacer = QLabel("")
+        self._badge_spacer.setFixedWidth(38)
+        score_row.addWidget(self._badge_spacer)
 
         self._score_label = QLabel("0")
         self._score_label.setObjectName("score")
@@ -175,7 +184,7 @@ class GroupCard(QFrame):
         ops_layout.setContentsMargins(0, 0, 0, 0)
         ops_layout.setSpacing(6)
         for i, delta in enumerate(DELTAS):
-            btn = QPushButton("-1" if delta < 0 else f"+{delta}")
+            btn = PressScaleButton("-1" if delta < 0 else f"+{delta}")
             btn.setObjectName("minus" if delta < 0 else "plus")
             btn.setCursor(Qt.PointingHandCursor)
             btn.setFocusPolicy(Qt.NoFocus)
@@ -202,8 +211,31 @@ class GroupCard(QFrame):
 
     def set_score(self, score: int) -> None:
         self._score = score
-        self._score_label.setText(str(score))
+        # CountUp：从当前显示值滚动到新值（OutCubic ~350ms，Apple 手感）。
+        # 连续点击时从动画当前值续走，不跳变；无变化则直接落值。
+        if not hasattr(self, "_count_anim"):
+            self._count_anim = QPropertyAnimation(self, b"shownScore")
+            self._count_anim.setDuration(350)
+            self._count_anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._count_anim.stop()
+        if int(round(self._shown)) == int(score):
+            self._shown = float(score)
+            self._score_label.setText(str(score))
+        else:
+            self._count_anim.setStartValue(float(self._shown))
+            self._count_anim.setEndValue(float(score))
+            self._count_anim.start()
         self._apply_style()
+
+    @Property(float)
+    def shownScore(self) -> float:
+        """CountUp 动画驱动的"当前显示分数"。"""
+        return self._shown
+
+    @shownScore.setter
+    def shownScore(self, v: float) -> None:
+        self._shown = v
+        self._score_label.setText(str(int(round(v))))
 
     def score(self) -> int:
         return self._score
@@ -362,12 +394,12 @@ class PointsWindow(QWidget):
 
         # 底栏
         footer = QHBoxLayout()
-        self._undo_btn = QPushButton(tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)", "元に戻す (Ctrl+Z)"))
+        self._undo_btn = PressScaleButton(tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)", "元に戻す (Ctrl+Z)"))
         self._undo_btn.setEnabled(False)
         self._undo_btn.clicked.connect(self.undo)
         footer.addWidget(self._undo_btn)
 
-        self._reset_all_btn = QPushButton(tr("全部清零", "Clear all", "すべてゼロにする"))
+        self._reset_all_btn = PressScaleButton(tr("全部清零", "Clear all", "すべてゼロにする"))
         self._reset_all_btn.clicked.connect(self._on_reset_all)
         footer.addWidget(self._reset_all_btn)
 
@@ -377,7 +409,7 @@ class PointsWindow(QWidget):
 
         # 操作日志的唯一入口：紧挨着「小组数量...」。除此之外程序里没有任何
         # 地方能读到日志（磁盘上只有密文，也没有明文副本）。
-        self._log_btn = QPushButton(tr("操作日志", "Log", "操作ログ"))
+        self._log_btn = PressScaleButton(tr("操作日志", "Log", "操作ログ"))
         self._log_btn.setToolTip(tr("查看小组积分变动记录（加密存储，只读，可自动回档）",
                                     "View score changes (encrypted, read-only, auto-restored)", "グループスコアの変動履歴を表示（暗号化保存・読み取り専用・自動復元可）"))
         self._log_btn.clicked.connect(self.show_log_viewer)
@@ -679,6 +711,8 @@ class PointsWindow(QWidget):
         # 落盘未保存的分数改动，不做界面操作（见 save_now）。
         self._closing = True
         self.save_now()
+        # Dock Genie：面板变形后被悬浮球吸进去（球隐藏/缺失时内部自动跳过）。
+        genie.suck_in(self)
         event.accept()
 
     # --- 操作日志（唯一查看入口）---
@@ -779,7 +813,7 @@ class _LogViewerDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.addStretch()
-        close_btn = QPushButton(tr("关闭", "Close", "閉じる"))
+        close_btn = PressScaleButton(tr("关闭", "Close", "閉じる"))
         close_btn.setDefault(True)
         close_btn.clicked.connect(self.accept)
         buttons.addWidget(close_btn)

@@ -127,14 +127,16 @@ class _Server:
             kwargs["creationflags"] = _CREATE_NO_WINDOW
         # bytes 管道（不用 text=True）：Windows 文本模式会把 \n 写成 \r\n，
         # 协议行尾多出 \r → argv/参数带 \r → serve 请求错乱。
+        # bytes 管道 + 缓冲（bufsize=-1）：binary 下 bufsize=0 的 FileIO.readline
+        # 会逐字节 read syscall（实测 0.5ms/次），换 buffered 后 ~0.05ms。
         self.proc = subprocess.Popen(
             [exe, "serve"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, bufsize=0,
+            stderr=subprocess.DEVNULL, bufsize=-1,
             **kwargs)
         self.lock = threading.Lock()
 
-    def call(self, args: list[str], stdin_text: str) -> dict:
+    def call(self, args: list[str], stdin_text: str, timeout: float = 20.0) -> dict:
         lines = stdin_text.splitlines() if stdin_text else []
         req = "\x1f".join(args) + "\n" + str(len(lines)) + "\n"
         if lines:
@@ -143,9 +145,19 @@ class _Server:
         with self.lock:
             if self.proc.poll() is not None:
                 raise NativeError("server exited")
-            self.proc.stdin.write(payload)
-            self.proc.stdin.flush()
-            out = self.proc.stdout.readline()
+            # 看门狗：serve 协议错位时 native 可能不再回任何行，readline 会
+            # 无限阻塞 —— 加分在 GUI 线程里调用，那就是"假死"。超时杀掉进程，
+            # readline 返回 EOF → 抛错 → _run 丢弃本 server 并回退一次性调用。
+            # （一次性调用本身有自己的 timeout，行为与旧路径一致。）
+            watchdog = threading.Timer(timeout, self.proc.kill)
+            watchdog.daemon = True
+            try:
+                self.proc.stdin.write(payload)
+                self.proc.stdin.flush()
+                watchdog.start()
+                out = self.proc.stdout.readline()
+            finally:
+                watchdog.cancel()
         if not out:
             raise NativeError("server closed")
         return _parse_response(out.decode("utf-8", "replace"))
@@ -154,6 +166,14 @@ class _Server:
         try:
             self.proc.stdin.write(b"__QUIT__\n")
             self.proc.stdin.flush()
+        except (OSError, ValueError):
+            pass                                   # server 已死：直接杀，别让它喷 pipe 噪音
+        try:
+            self.proc.stdin.close()
+            self.proc.stdout.close()
+        except (OSError, ValueError):
+            pass
+        try:
             self.proc.wait(timeout=1)
         except Exception:                          # noqa: BLE001
             try:
@@ -221,7 +241,7 @@ def _run(args: list[str], stdin_text: str | None = None, timeout: float = 20.0,
     # 常驻优先；进程死了/协议错 → 丢弃重建并回退一次性（安全兜底）
     if _SERVE_ENABLED:
         try:
-            return _get_server(role).call(args, stdin_text or "")
+            return _get_server(role).call(args, stdin_text or "", timeout=timeout)
         except Exception:                          # noqa: BLE001
             _drop_server(role)
     return _run_once(args, stdin_text, timeout, role)
@@ -268,7 +288,11 @@ def state(records: list[bytes], plains: list[bytes]) -> dict:
 
 
 def apply(records: list[bytes], op: str, ck: str | None = None,
-          ck_out: str | None = None, **kwargs) -> dict:
+          ck_out: str | None = None, chain_out: str | None = None,
+          shadow_out: str | None = None, anchor_out: str | None = None,
+          anchor_out2: str | None = None, anchor_digest: str | None = None,
+          anchor_pubkey: str | None = None, anchor_repaired: int | None = None,
+          **kwargs) -> dict:
     """让【签名器】执行操作；返回 record/plain/state。
 
     签名器只负责产生签名数据；是否采纳由验证器复核（见 ledger）。
@@ -283,6 +307,19 @@ def apply(records: list[bytes], op: str, ck: str | None = None,
         args += ["--ck", ck]
     if ck_out:
         args += ["--ck-out", ck_out]
+    if chain_out:
+        args += ["--chain-out", chain_out]
+    if shadow_out:
+        args += ["--shadow-out", shadow_out]
+    if anchor_out:
+        args += ["--anchor-out", anchor_out]
+        if anchor_digest is not None:
+            args += ["--anchor-digest", str(anchor_digest)]
+        if anchor_pubkey is not None:
+            args += ["--anchor-pubkey", str(anchor_pubkey)]
+        args += ["--anchor-repaired", str(int(anchor_repaired or 0))]
+    if anchor_out2:
+        args += ["--anchor-out2", anchor_out2]
     for key, value in kwargs.items():
         args += ["--" + key.replace("_", "-"), str(value)]
     lines = "" if ck else "\n".join(

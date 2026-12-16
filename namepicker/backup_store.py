@@ -73,7 +73,9 @@ def save_backup(blob: bytes, tag: str = "", prefix: str = VALUE_KEY) -> bool:
         return False
     try:
         settings.setValue(_key(tag, prefix), bytes(blob).hex())
-        settings.sync()  # macOS 上确保写进 plist
+        # 不每次 sync：setValue 进 Qt 内存（同进程 load_backup 立即可读），
+        # 落盘交给 Qt 自身的 sync 时机（事件循环/退出）。每次 sync 写 plist 实测
+        # ~0.35ms，是加分热路径的最大单项；日志 main/.bak 仍同步写，崩溃也不丢。
         return True
     except Exception:
         return False

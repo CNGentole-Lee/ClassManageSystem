@@ -4,10 +4,10 @@ import ctypes
 import sys
 
 from PySide6.QtCore import (
-    Qt, QPoint, QTimer, Signal
+    Qt, QPoint, QTimer, Signal, QPropertyAnimation, QEasingCurve, Property
 )
 from PySide6.QtGui import (
-    QAction, QPainter, QBrush, QColor, QFont, QPen, QMouseEvent
+    QAction, QPainter, QBrush, QColor, QFont, QPen, QMouseEvent,
 )
 from PySide6.QtWidgets import QWidget, QApplication, QMenu
 
@@ -151,6 +151,9 @@ class FloatingBall(QWidget):
         # (profiles, active_id)：右键菜单要显示的预设，由 main.py 注入
         self._menu_profiles: tuple[list[dict], int] = ([], 0)
 
+        # Apple 按压缩放微交互（官方 pressed scale(0.95)，松开 OutBack 回弹）
+        self._press_scale = 1.0
+        self._press_anim = QPropertyAnimation(self, b"pressScale")
         self._init_ui()
 
     def _init_ui(self) -> None:
@@ -212,6 +215,11 @@ class FloatingBall(QWidget):
         if event.button() == Qt.LeftButton:
             self._drag_pos = event.globalPos() - self.frameGeometry().topLeft()
             self._drag_active = False
+            self._press_anim.stop(); self._press_anim.setStartValue(self._press_scale)
+            self._press_anim.setEndValue(0.95)
+            self._press_anim.setEasingCurve(QEasingCurve.OutCubic)
+            self._press_anim.setDuration(110)
+            self._press_anim.start()
             event.accept()
         else:
             event.ignore()
@@ -228,6 +236,12 @@ class FloatingBall(QWidget):
             event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._press_scale < 1.0 and not self._drag_active:
+            self._press_anim.stop(); self._press_anim.setStartValue(self._press_scale)
+            self._press_anim.setEndValue(1.0)
+            self._press_anim.setEasingCurve(QEasingCurve.OutBack)   # 回弹
+            self._press_anim.setDuration(180)
+            self._press_anim.start()
         if event.button() == Qt.LeftButton:
             was_drag = self._drag_active
             self._drag_pos = None
@@ -388,9 +402,28 @@ class FloatingBall(QWidget):
 
     # --- 绘制 ---
 
+    @Property(float)
+    def pressScale(self) -> float:
+        return self._press_scale
+
+    @pressScale.setter
+    def pressScale(self, v: float) -> None:
+        self._press_scale = v
+        self.update()
+
+    def _set_press_scale(self, v: float) -> None:
+        self._press_scale = v
+        self.update()
+
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+
+        if self._press_scale < 1.0:
+            cx, cy = self.width() / 2.0, self.height() / 2.0
+            painter.translate(cx, cy)
+            painter.scale(self._press_scale, self._press_scale)
+            painter.translate(-cx, -cy)
 
         color = self.COLOR_FLASH if self._is_flashing else self.COLOR_NORMAL
 

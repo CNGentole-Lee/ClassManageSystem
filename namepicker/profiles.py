@@ -259,16 +259,19 @@ class ProfileStore:
         index = int(group) - 1
         return int(scores[index]) if 0 <= index < len(scores) else 0
 
-    def set_score(self, group: int, value: int, pid: int | None = None) -> None:
+    def set_score(self, group: int, value: int, pid: int | None = None,
+                  current: int | None = None) -> None:
         """把第 group 组设为 value（内部换算成增量，链上只记 delta）。"""
         target = pid if pid is not None else self.active_id()
         if not target:
             raise ProfileError("no active profile")
-        current = self.get_score(group, target)
+        if current is None:
+            current = self.get_score(group, target)
         delta = int(value) - current
         if delta == 0:
-            return
-        self._apply("profile-score", id=int(target), group=int(group), delta=delta)
+            return None
+        # 返回 apply 后的 state：调用方直接取新分数/组名，不必再回链查一遍
+        return self._apply("profile-score", id=int(target), group=int(group), delta=delta)
 
     def add_score(self, group: int, delta: int, pid: int | None = None) -> None:
         """第 group 组加减 delta 分。"""
