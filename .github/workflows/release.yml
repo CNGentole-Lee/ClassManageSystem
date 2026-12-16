@@ -325,8 +325,17 @@ jobs:
         run: |
           set -euo pipefail
           {
+            # 策划版说明（release-notes/<版本>.md 存在则置于最前）
+            NOTES="release-notes/${{ steps.meta.outputs.version }}.md"
+            if [ -f "$NOTES" ]; then
+              cat "$NOTES"
+              echo
+              echo "---"
+              echo
+            fi
             echo "### SHA-256"
             echo '```'
+
             find artifacts -maxdepth 2 -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.dmg' \) \
               -print0 | sort -z | xargs -0 sha256sum || true
             echo '```'
