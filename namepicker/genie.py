@@ -1,14 +1,14 @@
 """Dock Genie 吸入动画 —— 面板收起时"被悬浮球吸进去"。
 
 视觉规格（对齐 glyph-cache-design.md 的 Apple 动效 token）：
-  * 吸入 380ms（加速吸入 ease-in），吐出 340ms（OutCubic）；
-  * 逐条竖带（20 条）按与球的距离错相位收敛 —— 近球侧先走，
-    远球侧跟随，形成"漏斗/吸管"变形，而不是生硬的整块缩放；
-  * 抵达时悬浮球 pressScale 0.85→1.0 OutBack 180ms 回弹脉冲（与按钮松手同款）；
+  * 吸入 480ms（全局 smoothstep，两端零速），吐出 340ms（反向）；
+  * 逐列连续 warp（列宽自适应，最多约 400 列）：球心正上方列领先，两侧按钟形
+    相位场连续滞后，像素沿二次贝塞尔弧线带过冲回落到球心；
+  * 抵达时悬浮球 pressScale 1.14→1.0 OutBack 180ms 回弹脉冲（与按钮松手同款）；
   * 悬浮球隐藏/缺失时优雅降级：不做动画，直接隐藏/显示。
 
 实现要点：
-  * QTimer 16ms 插值（与 anim.py 同款，纯 Python，零 C++ 动画对象析构陷阱）；
+  * QTimer 16ms 驱动（纯 Python，零 C++ 动画对象析构陷阱）；
   * 动画载体是一个无边框透明覆盖窗（WindowTransparentForInput，点击穿透），
     内容为面板 grab() 的位图 —— 真窗口立即隐藏，不挡交互；
   * PySide6 注意事项（见 dev-notes §15）：不用 __class__ 替换、不用

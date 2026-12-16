@@ -1,16 +1,15 @@
-"""Apple 按压缩放微交互（pressed scale(0.95)，松开 OutBack 回弹）—— QPushButton 通用实现。
+"""Apple 按压缩放微交互（pressed scale(0.95)，松开 OutBack 回弹）—— QPushButton 子类实现。
 
 Qt Widgets 的 QPushButton 没有原生几何 transform、QSS 也不支持 transform。
-这里用「render 自身 → 缩放贴回」：
-  * 静止态（scale=1.0）走原生绘制，零额外开销；
-  * 按压动画期间把按钮渲染进透明 pixmap，再用 painter transform 缩放贴回；
+这里用「QStyle 自绘 + painter transform」：
+  * 静止态（scale=1.0）按原生 QStyle 绘制，零额外开销；
+  * 按压动画期间在 paintEvent 里以控件中心做 painter scale 缩放贴回；
   * 动画结束即恢复原生绘制。
 
-用法（不改创建点，动态升级既有按钮）::
+用法::
 
-    from .anim import apple_press_scale
-    btn = QPushButton(tr("积分管理", "Points", "ポイント管理"))
-    apple_press_scale(btn)
+    from .anim import PressScaleButton
+    btn = PressScaleButton(tr("积分管理", "Points", "ポイント管理"))
 """
 
 from __future__ import annotations

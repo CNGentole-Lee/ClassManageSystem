@@ -103,17 +103,18 @@ following third-party components, each retaining its own license and copyright.
 
 ## 随包数据 / Bundled data（非代码，但随程序分发）
 
-### Noto Sans CJK JP 字体
+### Noto Sans CJK SC / JP 字体
 
 - 版本 / Version: Sans2.004
 - 许可证 / License: **SIL Open Font License 1.1**
 - 版权 / Copyright: Google Inc. and the Noto Project authors
 - 主页 / Homepage: https://github.com/notofonts/noto-cjk
-- 文件 / Files: `resources/fonts/NotoSansCJKjp-Regular.otf`
-- 说明：日语三行名卡片的假名/汉字字形；许可证全文随附在
+- 文件 / Files: `resources/fonts/NotoSansCJKsc-Regular.otf`（主 / primary）、
+  `resources/fonts/NotoSansCJKjp-Regular.otf`（兜底 / fallback）
+- 说明：日语三行名卡片的假名/汉字字形（SC 字形优先、JP 兜底）；许可证全文随附在
   `resources/fonts/OFL-LICENSE.txt`。字体仅随程序分发，不单独售卖；
   修改版不得使用保留字体名（见 OFL 条款）。
-  Bundled for the Japanese name cards. Full OFL text is in
+  Bundled for the Japanese name cards (SC primary, JP fallback). Full OFL text is in
   `resources/fonts/OFL-LICENSE.txt`.
 
 ### Unicode Unihan 音读数据
