@@ -26,6 +26,11 @@ on:
         description: "要发布的提交 SHA（留空则用默认分支最新提交）"
         required: false
         default: ""
+      force:
+        description: "强制发布半成品（单平台缺失也发，Release 会标注缺哪个）"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write        # 创建 release / 上传资产
@@ -190,11 +195,23 @@ jobs:
             echo "::error::no successful build for $SHA on either platform"
             exit 1
           fi
-          if [ "$win_ok" != "true" ]; then
-            echo "::warning::Windows build is missing; publishing macOS only"
-          fi
-          if [ "$mac_ok" != "true" ]; then
-            echo "::warning::macOS build is missing; publishing Windows only"
+
+          # ── 双平台闸门（4.1.3 教训：单平台缺失发半成品 = 版本混乱）──
+          # 任一平台 build 缺失/失败 → 整个发布失败（红色），不发半成品。
+          # 逃生门：手动 dispatch 且勾选 force=true（明确意图的半成品发布，
+          # Release 说明会被强制标注缺哪个平台）。
+          FORCE="${{ inputs.force || 'false' }}"
+          if [ "$FORCE" != "true" ]; then
+            if [ "$win_ok" != "true" ]; then
+              echo "::error::Windows build missing/failed for $SHA — refusing to publish a macOS-only release (4.1.3 lesson). Wait for Windows CI or use workflow_dispatch with force=true."
+              exit 1
+            fi
+            if [ "$mac_ok" != "true" ]; then
+              echo "::error::macOS build missing/failed for $SHA — refusing to publish a Windows-only release. Wait for macOS CI or use workflow_dispatch with force=true."
+              exit 1
+            fi
+          else
+            echo "::notice::force=true: publishing with missing platforms (4.1.3-style partial release, explicitly requested)"
           fi
 
       - name: Download available artifacts

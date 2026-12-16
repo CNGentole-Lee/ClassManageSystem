@@ -27,6 +27,13 @@ on:
       - "native/**"
       - "packaging/macos/**"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "构建位置：cloud=GitHub 云端 / local=本地 self-hosted runner（先本地出包验证，再打 tag 上云）"
+        required: false
+        default: "cloud"
+        type: choice
+        options: ["cloud", "local"]
   schedule:
     # 10:00 UTC = 02:00 美西 / 18:00 北京时间：避开美西工作时段
     - cron: "0 10 * * *"
@@ -83,7 +90,9 @@ jobs:
   build:
     needs: guard
     if: needs.guard.outputs.build == 'true'
-    runs-on: macos-15
+    # local = 本地 self-hosted runner（真跑同一套 YAML 出包验证）；
+    # 其余路径（push/PR/schedule/dispatch 默认）照旧云端。
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner == 'local') && fromJSON('["self-hosted", "macos-local"]') || 'macos-15' }}
     timeout-minutes: 40
 
     steps:
