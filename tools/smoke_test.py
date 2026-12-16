@@ -579,6 +579,40 @@ def test_crash_log():
         sys.excepthook = saved_hook
 
 
+def test_ja_name_retina_render():
+    """日语三行卡位图：DPR=2 时文字必须完整居中渲染在位图内。
+
+    回归 v5.0.0 遮挡 bug：旧实现用 drawText(pm.rect(), AlignCenter) 排版，
+    而 pm.rect() 返回的是**设备像素**矩形（2w×2h），DPR>1 时文字被居中到
+    逻辑画布右下角之外，三行只剩角落碎片，看起来像被遮罩/截断。
+    """
+    print("\n--- Japanese card rendering (Retina DPR=2) ---")
+    from namepicker import ja_name
+    fam = ja_name.jp_family()
+    for text, px, weight, tracking in (("りょう", 40, 600, -0.37), ("张伟", 30, 400, 0.0)):
+        pm = ja_name._render_line(text, fam, px, weight, "#ffffff", 2.0, tracking)
+        img = pm.toImage()
+        w, h = img.width(), img.height()
+        xs, ys = [], []
+        for y in range(h):
+            for x in range(w):
+                if img.pixelColor(x, y).alpha() > 32:
+                    xs.append(x)
+                    ys.append(y)
+        ok = bool(xs)
+        check(f"DPR=2 {text}: rendered pixels exist", ok)
+        if not ok:
+            continue
+        cx = (min(xs) + max(xs)) / 2
+        cy = (min(ys) + max(ys)) / 2
+        check(f"DPR=2 {text}: ink centred horizontally",
+              abs(cx - w / 2) <= w * 0.12, f"cx={cx:.1f} w/2={w / 2:.1f}")
+        check(f"DPR=2 {text}: ink centred vertically",
+              abs(cy - h / 2) <= h * 0.25, f"cy={cy:.1f} h/2={h / 2:.1f}")
+        check(f"DPR=2 {text}: ink spans most of the line box",
+              (max(xs) - min(xs)) >= w * 0.5, f"ink={max(xs) - min(xs)} w={w}")
+
+
 def main():
     app = QApplication(sys.argv)
 
@@ -590,6 +624,7 @@ def main():
     store.reset_scores()
 
     test_crash_log()
+    test_ja_name_retina_render()
     test_scores_per_profile_ui()
     test_points_window(store, config_path)
     engine = test_engine_single(stats_path)
