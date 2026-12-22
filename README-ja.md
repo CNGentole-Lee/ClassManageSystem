@@ -10,7 +10,7 @@
 
 # ClassManageSystem — 日本語版
 
-![version](https://img.shields.io/badge/version-5.0.0-blue)
+![version](https://img.shields.io/badge/version-5.1.0-blue)
 ![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
 教室向けのランダム指名・グループ得点管理ツールです。Windows と macOS 用のバイナリを提供します（Linux 版はありません）。
@@ -194,9 +194,12 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 
 ### 実行可能版のダウンロード
 
-現在のバージョンは **5.0.0**（`ui/about_dialog.py` の `VERSION = "5.0.0"`）です。
+現在のバージョンは **5.1.0**（`ui/about_dialog.py` の `VERSION = "5.1.0"`）です。
 
 **GitHub Releases** からダウンロードしてください（未公開の場合は[パッケージング](#ja-packaging)を参照して自分でビルド）。
+
+> **バージョン規則**：`X.Y.Z` —— 小修正は `Z+1`、中規模更新は `Y+1, Z=0`、大規模更新は `X+1, Y=Z=0`。
+> リリースは `V{バージョン}` をタグにします。更新時は三言語 README・`VERSION`・スクショ・リリースノートを同期してください。
 
 ---
 
@@ -248,6 +251,20 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 - 初回起動時は 6 グループの既定プリセットが 1 つ作られ、すぐ得点付けできます。
   全部削除するとそのまま消えた状態が続きます（それはユーザーの選択であり、バグではありません）。
 - プリセット画面で編集した内容は「保存」を押したときだけチェーンに書き込まれます。
+- **学籍番号モード**：プリセットで「学籍番号モードを使う」にチェックを入れて人数を指定すると、
+  そのプリセットは 1〜N の学籍番号名簿を使います。切り替え時に自動反映され、それ以外の
+  グループ処理は変わりません。
+- **OCR グループ分け**（オプション、5.1 で追加）：プリセット画面の「OCR グループ分け」ボタンで
+  **手書きのグループ表の写真**から名前を認識し、現在の名簿と 1 対 1 で対応付けます：
+  - **名簿照合＋組長優先**：現在の名簿の中だけから探し、各組の組長を先に確定させてから
+    組員を割り当てるため、似た名前（例：程明遠 と 程明軒）が別の組へ行くことはありません。
+    実際の手書き見本では 6 組 33 名すべて正しく認識されました。
+  - **確認画面は自動で閉じません**：各組の名前と認識できなかった人が一覧表示され、
+    先生が必ず確認します。「採用」を押しても表に入力されるだけで、「保存」で初めて反映されます。
+  - **無理に割り当てません**：認識できなかった人は「未割り当て」として残り、確認画面に別途表示されます。
+  - **完全オフライン**：RapidOCR のモデルはローカルで動作し、写真をサーバーへ送信しません。
+  - `pip install -r requirements-ocr.txt`（Python 3.11+）で install します。未 install でも
+    本プログラムは正常に動作し、ボタンが案内を表示します。ライセンスは `THIRD-PARTY-NOTICES.md` 参照。
 
 > **4.0 へのアップグレード前に必読**：4.0 のチェーン形式は 3.x と互換性がありません
 > （3.x は名前と得点をグローバルに保持、4.0 はすべてプリセットに移動）。古いチェーンは
@@ -262,7 +279,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 - 「ボールを隠す」：ボールを一時的に非表示／表示します。
 - 「履歴を消去」：抽選履歴とクールダウンを消しますが、長期の公平回数は保持します。
 - 「バージョン情報」：バージョン、著作権、無保証表示、Apache-2.0 全文を表示します。
-  バージョンの唯一の情報源は `ui/about_dialog.py` の `VERSION` です（現在 `5.0.0`）。
+  バージョンの唯一の情報源は `ui/about_dialog.py` の `VERSION` です（現在 `5.1.0`）。
 - トレイ → 「完全リセット…」：グループ名・得点・長期公平回数・抽選履歴を個別に選んで消去できます。
 - 「バージョン情報」ウィンドウは非モーダルです。ライセンスを開いたままボールをダブルクリックして抽選でき、
   結果ポップアップはその上に表示されます。
@@ -466,7 +483,7 @@ macOS   : ~/Library/Preferences/com.YourOrg.ClassManageSystem.plist
 
 設計上の約束：**`import winreg` を直接書かない**（`try/except ImportError` を使う）、
 プラットフォーム固有の呼び出しはすべて `try/except` で包んで黙って縮退させる、
-ストレージは PySide6 の `QSettings` に統一、配色とフォントは `namepicker/theme.py` に統一——
+ストレージは PySide6 の `QSettings` に統一、配色とフォントは `ui/theme.py` に統一——
 这些守卫是为了在 macOS 上不崩，不是 Linux 支持承诺。
 
 ### macOS の accessory ポリシー
@@ -535,17 +552,16 @@ bash packaging/macos/build.command
 │   ├── LICENSE                      # クローズド ARR：本プログラムと同時利用のみ、単独配布禁止
 │   ├── cmd_sign / cmd_verify         # 署名器／検証器（macOS バイナリ）
 │   └── cmd_sign.exe / cmd_verify.exe # Windows 版
-├── namepicker/
-│   ├── i18n.py                      # 三言語 tr(zh,en,ja) / both() / Qt 翻訳
-│   ├── ja_name.py                   # 日本語三行名：音読み＋意味判定＋ブリッジ表
-│   ├── ja_mode.py                   # 三行名の切り替え（プリセット連動）
-│   ├── draw_popup.py                # 結果ポップアップとスクロールアニメーション
-│   ├── main_window.py               # 管理パネル、トレイ、自動起動、言語切り替え
-│   ├── points_window.py             # グループ得点パネル
-│   ├── name_engine.py               # 公平抽選エンジン
-│   ├── ledger.py                    # 得点のイベントチェーン
-│   ├── restart.py                   # 全体再起動（ロック引き渡し／旧プロセス強制終了）
-│   └── ...
+├── data/                            # 永続化とセキュリティチェーン（ledger/config_store/log_store ほか）
+├── core/                            # 業務コア（name_engine/profiles/name_sources/ja_mode ほか）
+├── infra/                           # 基盤（i18n/paths/crash_log/single_instance/restart/updater）
+├── ui/                              # 画面層（main_window/points_window/profile_dialog/draw_popup/
+│                                    #  theme/ja_name/about_dialog ほか）
+├── ocr/                             # OCR グループ分け（オプション依存の独立パッケージ）
+│   ├── recognizer.py                # RapidOCR ラッパー（遅延インポート）
+│   ├── grouping.py                  # テキスト解析＋名簿照合（組長を優先確定）
+│   └── review_dialog.py             # 確認画面（自動で閉じません）
+├── namepicker/                      # 互換シェル（旧 import パスを新パッケージへ変換）
 ├── tools/                           # テスト・データ取得・スクリーンショット用スクリプト
 ├── packaging/{windows,macos}/       # ビルド設定
 └── .github/workflows/               # CI（Windows/macOS ビルドとリリース）

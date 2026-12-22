@@ -19,7 +19,7 @@ if not exist "%ROOT%\dist\ClassManageSystem\ClassManageSystem.exe" (
   exit /b 1
 )
 
-for /f "tokens=2 delims==" %%v in ('findstr /b /c:"VERSION = " "%ROOT%\namepicker\about_dialog.py"') do set "VER=%%~v"
+for /f "tokens=2 delims==" %%v in ('findstr /b /c:"VERSION = " "%ROOT%\ui\about_dialog.py"') do set "VER=%%~v"
 set "VER=%VER:"=%"
 
 echo RepoRoot: %ROOT%

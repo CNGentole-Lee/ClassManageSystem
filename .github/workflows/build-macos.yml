@@ -77,7 +77,7 @@ jobs:
           # 版本会被反复构建、触发 release、最后 failure 发噪音邮件。
           # 现在按 VERSION 对应的 V-tag 判断：tag 存在即该版本已发，跳过。
           if [ "$event" = "schedule" ]; then
-            ver=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' namepicker/about_dialog.py | head -n1)
+            ver=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ui/about_dialog.py | head -n1)
             if git show-ref --verify --quiet "refs/tags/V${ver}"; then
               echo "build=false" >> "$GITHUB_OUTPUT"
               echo "V${ver} already released; scheduled build skipped"

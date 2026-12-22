@@ -1,4 +1,4 @@
-"""递增版本号（默认 patch），写回 namepicker/about_dialog.py。
+"""递增版本号（默认 patch），写回 ui/about_dialog.py。
 
 用法：
     python tools/bump_version.py          # 3.0.1 -> 3.0.2
@@ -22,7 +22,7 @@ from _encoding import utf8_output
 
 utf8_output()
 
-ABOUT = os.path.join(_ROOT, "namepicker", "about_dialog.py")
+ABOUT = os.path.join(_ROOT, "ui", "about_dialog.py")
 PATTERN = re.compile(r'^(VERSION\s*=\s*")(\d+)\.(\d+)\.(\d+)(")$', re.M)
 
 
@@ -35,7 +35,7 @@ def main() -> int:
     text = open(ABOUT, encoding="utf-8").read()
     match = PATTERN.search(text)
     if not match:
-        print("[FAIL] VERSION not found in about_dialog.py")
+        print("[FAIL] VERSION not found in ui/about_dialog.py")
         return 1
 
     major, minor, patch = (int(match.group(2)), int(match.group(3)), int(match.group(4)))

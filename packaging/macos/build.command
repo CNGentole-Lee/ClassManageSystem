@@ -108,7 +108,7 @@ xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 # 生成 DMG（像安装程序一样分发）
 VERSION="$("$PY" - <<'VER'
 import re, pathlib
-text = pathlib.Path("namepicker/about_dialog.py").read_text(encoding="utf-8")
+text = pathlib.Path("ui/about_dialog.py").read_text(encoding="utf-8")
 m = re.search(r'^VERSION\s*=\s*"([^"]+)"', text, re.M)
 print(m.group(1) if m else "0.0.0")
 VER

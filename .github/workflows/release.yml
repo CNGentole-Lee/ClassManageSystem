@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' namepicker/about_dialog.py | head -n1)
+          VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ui/about_dialog.py | head -n1)
           TAG="V${VER}"
           SHA="${SHA:-}"
 
@@ -377,7 +377,7 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' namepicker/about_dialog.py | head -n1)
+          VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ui/about_dialog.py | head -n1)
           TITLE="ClassManageSystem ${VER}"
 
           if gh release view "$TAG" >/dev/null 2>&1; then

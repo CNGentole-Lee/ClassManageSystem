@@ -26,6 +26,18 @@
 
 **下文各章节标题中的文件名**，按上表所属包查找（例如 `### config_store.py` 现在位于 `data/config_store.py`）。
 
+## 版本号规则（2026-12-22 定）
+
+版本号 `X.Y.Z`，递增规则：
+
+- **小修** → `Z+1`（bug 修复、文案、小调整）；
+- **中等更新** → `Y+1, Z=0`（新功能、结构性改动，如 5.0 → 5.1）；
+- **大更新** → `X+1, Y=Z=0`（不兼容的数据格式或架构）。
+
+发版 tag 为 `V{版本号}`。改版本时须同步：`ui/about_dialog.py` 的 `VERSION`、
+三语 README、`release-notes/V{版本}.md`、截图（`tools/make_screenshots.py`）。
+改版本用 `tools/bump_version.py patch|minor|major`，不要手改多处。
+
 ## 零、先读这一节：两个闭源程序与七道检查
 
 分数的权威来源是**事件链**（`Data/ledger.esc`），不是 `config.dat`。事件链由两个

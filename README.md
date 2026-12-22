@@ -17,7 +17,7 @@
 <p align="center">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%2011%2B-blue">
   <img alt="python" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
-  <img alt="version" src="https://img.shields.io/badge/version-5.0.0-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-5.1.0-blue">
   <img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue">
   <img alt="PySide6" src="https://img.shields.io/badge/PySide6-LGPLv3-orange">
 </p>
@@ -250,9 +250,12 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ### 下载可运行版本
 
-当前版本 **5.0.0**（`ui/about_dialog.py` 的 `VERSION = "5.0.0"`）。
+当前版本 **5.1.0**（`ui/about_dialog.py` 的 `VERSION = "5.1.0"`）。
 
 在 **GitHub Releases** 下载（若尚未发布，见 [打包](#打包) 自行构建）。
+
+> **版本号规则**：`X.Y.Z` —— 小修 `Z+1`；中等更新 `Y+1, Z=0`；大更新 `X+1, Y=Z=0`。
+> 发版用 `V{版本号}` 当 tag；改版本时三语 README、`VERSION`、截图与发布说明要同步。
 
 ---
 
@@ -308,11 +311,18 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 首次启动会自动建一个 6 组的默认预设，开箱即可计分；
   之后删光了也不会再长回来（那是你的选择，不是 bug）。
 - 预设窗口里改完点「保存」才写链，误点不会产生事件。
-- **OCR 识别分组**（可选功能）：预设窗口的「OCR 识别分组」按钮可从手写分组照片里
-  识别名字，与当前名单一一对应后**弹窗公示结果、不自动关闭**；核对无误点「采用」
-  填入表格，再点「保存」才写链。识别不出的人保留「未分组」，不会强行塞进某组。
-  需另行安装依赖：`pip install -r requirements-ocr.txt`（Python 3.11+）；
-  未安装时程序照常运行，按钮会给出提示。详见 `ocr/` 包与第三方声明。
+- **学号模式**：预设里勾选「使用学号模式」并填人数，这个预设就用 1..N 的学号名单，
+  切过去自动生效；不勾则沿用绑定的外部名单，其他分组逻辑不变。
+- **OCR 识别分组**（可选功能，5.1 新增）：预设窗口的「OCR 识别分组」按钮从**手写分组
+  照片**里识别名字，与当前名单一一对应：
+  - **名单约束 + 组长优先**：只在当前名单里找对应，先锁定每组组长再分配组员，
+    近似名（如 程明远 / 程明轩）不会串到别的组；实测手写样图 6 组 33 人全对。
+  - **公示不自动关**：识别后弹窗列出每组名单与未识别的人，**不会自动关闭**，
+    必须老师当场核对；点「采用」只填入表格，再点「保存」才写链。
+  - **失败不硬塞**：识别不出或看不清的人保留「未分组」，并在公示里单独列出。
+  - **离线不上传**：RapidOCR 模型随依赖离线运行，照片不上传任何服务器。
+  - 需另装 `pip install -r requirements-ocr.txt`（Python 3.11+）；未装时程序照常运行，
+    按钮给出提示。许可与归属见 `THIRD-PARTY-NOTICES.md`。
 
 > **升级到 4.0 前请先看一眼这行**：4.0 的链结构与 3.x 不兼容
 > （旧版把组名/分数存在全局，4.0 全部搬进预设）。旧链不会被改写，
@@ -629,7 +639,7 @@ weight = max(weight, MIN_WEIGHT)               # 保证仍有被抽机会
 组权重与个人权重相乘，组间优先的实际倍率是 `GROUP_STRENGTH / FAIRNESS_STRENGTH = 2`：
 组间差 1 次约等于组内差 2 次——避免连着几次都落在同一组、那组一口气多拿好几分。
 
-参数位于 `namepicker/name_engine.py` 顶部：
+参数位于 `core/name_engine.py` 顶部：
 
 | 参数                       | 默认值   | 说明                                  |
 | ------------------------ | -----:| ----------------------------------- |
@@ -677,7 +687,7 @@ python tools/fairness_burnin.py
 | 开机自启动         | ✅ 注册表 Run 项                             | ✅ LaunchAgent                                                |
 | 冻结后数据位置       | ✅ EXE 同级目录                              | ✅ `.app` **同级**目录（不在包内）                                      |
 
-设计约定：**不直接 `import winreg`**（改为 `try/except ImportError`），平台专有调用全部包在 `try/except` 里并静默降级；存储层统一走 PySide6 自带的 `QSettings`；配色与字体统一由 `namepicker/theme.py` 提供。这些守卫是为了在 macOS 上不崩，不是 Linux 支持承诺。
+设计约定：**不直接 `import winreg`**（改为 `try/except ImportError`），平台专有调用全部包在 `try/except` 里并静默降级；存储层统一走 PySide6 自带的 `QSettings`；配色与字体统一由 `ui/theme.py` 提供。这些守卫是为了在 macOS 上不崩，不是 Linux 支持承诺。
 
 ---
 
@@ -778,45 +788,35 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │       （模块闭源发布：仅二进制入库，源码与构建定义不在仓库中）
 ├── docs/images/                     # README 截图（由 tools/make_screenshots.py 生成）
 │
-├── namepicker/                      # 主程序包
-│   ├── main_window.py               # 管理面板、托盘、开机自启动、语言切换
-│   ├── points_window.py             # 积分面板 + 操作日志查看器
-│   ├── profile_dialog.py            # 预设管理窗口（一门课一套分组）
-│   ├── profiles.py                  # 课堂预设：组数/组名/分数/次数，存事件链
-│   ├── floating_ball.py             # 悬浮球（含跨平台强制置顶）
-│   ├── draw_popup.py                # 结果弹窗与滚动动画
-│   ├── name_engine.py               # 抽取逻辑：公平加权、冷却、历史
-│   ├── config_store.py              # 配置持久化（四级容灾）+ 积分接口（转发到当前预设）
-│   ├── ledger.py                    # 事件链：追加/锚点/影子备份/native 调用/导入导出
-│   ├── native_bridge.py             # 调 cmd_sign / cmd_verify（指纹/签名/验证/回放）
-│   ├── native_manifest.py           # 二进制哈希清单（防替换）
-│   ├── crypto_utils.py              # AES-256-GCM 与 ~/.classmanage_key 密钥管理
-│   ├── log_store.py                 # points_log.dat：加密操作日志 + 防回滚
-│   ├── backup_store.py              # QSettings 系统级隐蔽备份（跨平台）
-│   ├── stats_store.py               # 抽取次数：按预设存事件链（旧 stats.ini 仅一次性迁移）
-│   ├── export_import.py             # 快照导出/导入（含所有预设的分数与次数）
-│   ├── integrity.py                 # 链完整性/防篡改判定
-│   ├── guard.py                     # 启动时的安全守卫
-│   ├── sntp.py                      # 网络时间校准（防时间回拨）
-│   ├── i18n.py                      # 三语：tr(zh,en,ja) / both() / Qt 翻译装载
-│   ├── ja_name.py                   # 日语三行名：音读+语义判定+桥表
-│   ├── ja_mode.py                   # 日语三行名开关（跟随预设）
-│   ├── atomic.py                    # 原子替换 + Windows 占用重试
-│   ├── dialogs.py                   # 对话框定位：隐藏父窗口、屏幕居中、延后打开
-│   ├── win_window.py                # Windows：对话框置顶（SetWindowPos）
-│   ├── macos_window.py              # macOS 激活策略 + 全屏浮层
-│   ├── startup_log.py               # 启动/重启诊断日志（startup.log）
-│   ├── about_dialog.py              # 关于窗口：版权 / 不担保声明 / Apache 全文
-│   ├── widgets.py                   # ElidedLabel：长名字按宽度省略 + tooltip 全名
-│   ├── restart.py                   # 切语言后的立即重启 / 交接锁 / 强杀旧进程
-│   ├── legacy_dialog.py             # 旧数据升级提示（双语 / 10 秒门禁 / 只弹一次）
-│   ├── single_instance.py           # 单实例守护（QLocalServer 判活）
-│   ├── wipe_dialog.py               # 彻底重置：勾选清空范围 + 二次确认
-│   ├── wipe_service.py              # 按勾选项逐项清空（可单测）
-│   ├── theme.py                     # 浅/深色配色 token、跨平台字体、托盘图标
-│   ├── updater.py                   # 版本检查（version.json）
-│   └── crash_log.py                 # 崩溃日志
-│
+├── data/                           # 持久化与安全链（无 Qt 控件依赖）
+│   ├── ledger.py / config_store.py / log_store.py / stats_store.py
+│   ├── crypto_utils.py / backup_store.py / atomic.py
+│   └── native_bridge.py / native_manifest.py / integrity.py / guard.py / sntp.py
+├── core/                           # 业务核心（纯逻辑）
+│   ├── name_engine.py              # 抽取：公平加权 / 冷却 / 历史
+│   ├── profiles.py                 # 课堂预设：组数/组名/分数/次数
+│   ├── name_sources.py / profile_lang.py   # 名单绑定 / 预设语言（旁路）
+│   ├── ja_mode.py / history_model.py / export_import.py / wipe_service.py
+├── infra/                          # 基础设施（最底层）
+│   ├── i18n.py                     # 三语 tr(zh,en,ja) / both()
+│   ├── paths.py                    # 仓库根定位（拆层后不数 dirname）
+│   └── crash_log.py / startup_log.py / single_instance.py / restart.py / updater.py
+├── ui/                             # 界面层
+│   ├── main_window.py              # 管理面板、托盘、语言切换
+│   ├── points_window.py            # 积分面板 + 操作日志查看器
+│   ├── profile_dialog.py           # 预设窗口（含学号模式 / OCR 按钮）
+│   ├── draw_popup.py / floating_ball.py / about_dialog.py
+│   ├── theme.py / widgets.py / anim.py / glyph_cache.py / ja_name.py
+│   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
+│   └── macos_window.py / win_window.py / genie.py
+├── ocr/                            # OCR 智能分组（可选依赖，独立包）
+│   ├── recognizer.py               # RapidOCR 封装（延迟导入）
+│   ├── grouping.py                 # 文本解析 + 名单约束匹配（组长优先）
+│   └── review_dialog.py            # 公示弹窗（不自动关）
+├── namepicker/                     # 兼容外观：只保留 __init__.py 把旧路径映射到新包
+│   ├── __init__.py                 # sys.modules 别名，旧 import 照常工作
+│   ├── _init_.md                   # 全项目模块职责说明
+│   └── native_backup/              # 原生二进制可恢复副本（gz，spec 路径不变）
 ├── packaging/
 │   ├── windows/                     # PyInstaller spec、图标、版本信息、build.bat
 │   ├── macos/                       # PyInstaller spec、icns、build.command
@@ -1414,10 +1414,15 @@ a default list of the numbers 1–99 is generated.
 
 ### Download a ready-to-run build
 
-Current version: **5.0.0** (`VERSION = "5.0.0"` in `ui/about_dialog.py`).
+Current version: **5.1.0** (`VERSION = "5.1.0"` in `ui/about_dialog.py`).
 
 Grab it from **GitHub Releases** (if nothing is published yet, see
 [Packaging](#en-packaging) and build it yourself).
+
+> **Versioning**: `X.Y.Z` — patch bumps `Z`; a medium update bumps `Y` and resets
+> `Z` to 0; a major update bumps `X` and resets `Y` and `Z` to 0. Releases are
+> tagged `V{version}`; keep the three READMEs, `VERSION`, screenshots and release
+> notes in sync when bumping.
 
 ---
 
@@ -1477,6 +1482,22 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - A fresh install gets one 6-group default profile, so scoring works out of the box.
   Delete them all and they stay deleted — that was your decision, not a bug.
 - Edits are written only when you press Save in the profile window.
+- **ID mode**: tick "Use ID mode" in the profile window and set a count; that profile
+  then uses a numeric 1..N roster, applied automatically when switching to it. Without
+  it, the bound external roster is used. Grouping logic is otherwise unchanged.
+- **OCR grouping** (optional, new in 5.1): the "OCR grouping" button in the profile
+  window recognises names from a **photo of a handwritten group list** and matches them
+  one-to-one against the current roster:
+  - **Roster-constrained, leader-first matching**: only names in the current roster are
+    considered; each group's leader is locked before members are assigned, so similar
+    names (e.g. two students differing by one character) never jump to another group.
+    A real handwriting sample matched all 33 students across 6 groups correctly.
+  - **Review dialog never auto-closes**: it lists every group and anyone not recognised;
+    a teacher must review it. "Adopt" only fills the form — press Save to persist.
+  - **No forced assignment**: unrecognised people stay ungrouped and are listed separately.
+  - **Fully offline**: RapidOCR models run locally; photos are never uploaded.
+  - Install with `pip install -r requirements-ocr.txt` (Python 3.11+). Without it the app
+    works normally and the button explains what is missing. See `THIRD-PARTY-NOTICES.md`.
 
 > **Read this before upgrading to 4.0**: the 4.0 chain is not compatible with 3.x
 > (3.x kept names and scores globally; 4.0 moves all of it into profiles). The old chain is
@@ -1496,7 +1517,7 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - "About": version, copyright, the no-warranty notice and the full Apache-2.0 text,
   (also available from the tray menu and the ball's right-click menu).
   The version has a **single source of truth**: only edit `VERSION` in
-  `ui/about_dialog.py` (currently `5.0.0`):
+  `ui/about_dialog.py` (currently `5.1.0`):
   - the Windows spec substitutes it into the `version_info.txt` template and writes
     `version_info.generated.txt` for PyInstaller (the template is no longer edited by hand);
   - the macOS spec reads it directly for `CFBundleShortVersionString` / `CFBundleVersion`.
@@ -1828,7 +1849,7 @@ Group and personal weights multiply, so the effective between-groups bias is
 one-draw personal deficit — this prevents several draws in a row landing in the same
 group and piling up points there.
 
-The parameters live at the top of `namepicker/name_engine.py`:
+The parameters live at the top of `core/name_engine.py`:
 
 | Parameter                | Default | Meaning                                                                          |
 | ------------------------ | -------:| -------------------------------------------------------------------------------- |
@@ -1883,7 +1904,7 @@ python tools/fairness_burnin.py
 
 Conventions: **never `import winreg` directly** (use `try/except ImportError`), wrap all
 platform-specific calls in `try/except` with silent degradation, use PySide6's built-in
-`QSettings` for storage, and keep colours and fonts in `namepicker/theme.py`.
+`QSettings` for storage, and keep colours and fonts in `ui/theme.py`.
 
 ---
 
@@ -2003,45 +2024,35 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │       (closed-source release: binaries only, no sources or build definitions in the repo)
 ├── docs/images/                     # README screenshots (generated by tools/make_screenshots.py)
 │
-├── namepicker/                      # main package
-│   ├── main_window.py               # management panel, tray, autostart, language
-│   ├── points_window.py             # points panel + log viewer
-│   ├── profile_dialog.py            # profile manager (one data set per subject)
-│   ├── profiles.py                  # classroom profiles: counts/names/scores in the chain
-│   ├── floating_ball.py             # floating ball (cross-platform topmost)
-│   ├── draw_popup.py                # result popup and rolling animation
-│   ├── name_engine.py               # drawing: fair weighting, cooldowns, history
-│   ├── config_store.py              # config persistence (4-level recovery) + score API (per profile)
-│   ├── ledger.py                    # event chain: append, anchor, shadow copy, native calls, import/export
-│   ├── native_bridge.py             # calls cmd_sign / cmd_verify (fingerprint/sign/verify/replay)
-│   ├── native_manifest.py           # binary hash manifest (anti-replacement)
-│   ├── crypto_utils.py              # AES-256-GCM and ~/.classmanage_key handling
-│   ├── log_store.py                 # points_log.dat: encrypted log + anti-rollback
-│   ├── backup_store.py              # QSettings system-level hidden backup
-│   ├── stats_store.py               # draw counts per profile in the chain (old stats.ini: one-time migration only)
-│   ├── export_import.py             # snapshot export/import (all profiles' scores and counts)
-│   ├── integrity.py                 # chain integrity / tamper judgement
-│   ├── guard.py                     # startup safety guard
-│   ├── sntp.py                      # network time check (anti clock rollback)
-│   ├── i18n.py                      # trilingual: tr(zh,en,ja) / both() / Qt translators
-│   ├── ja_name.py                   # Japanese 3-line names: readings + semantic judgement
-│   ├── ja_mode.py                   # Japanese name-card toggle (per profile)
-│   ├── atomic.py                    # atomic replace + Windows lock retries
-│   ├── dialogs.py                   # dialog placement: hidden parent, screen centring, defer
-│   ├── win_window.py                # Windows: dialogs pinned topmost (SetWindowPos)
-│   ├── macos_window.py              # macOS activation policy, overlay, dialog raising
-│   ├── startup_log.py               # startup/restart diagnostics (startup.log)
-│   ├── about_dialog.py              # About: copyright / no-warranty / Apache text
-│   ├── widgets.py                   # ElidedLabel: elide long names + tooltip
-│   ├── restart.py                   # restart after a language change / lock handover / kill old process
-│   ├── legacy_dialog.py             # legacy-data notice (bilingual / 10s gate / shown once)
-│   ├── single_instance.py           # single instance guard (QLocalServer)
-│   ├── wipe_dialog.py               # full reset: choose parts + second confirmation
-│   ├── wipe_service.py              # clear the selected parts only
-│   ├── theme.py                     # light/dark tokens, fonts, tray icon
-│   ├── updater.py                   # version check (version.json)
-│   └── crash_log.py                 # crash log
-│
+├── data/                           # persistence + security chain (no Qt widgets)
+│   ├── ledger.py / config_store.py / log_store.py / stats_store.py
+│   ├── crypto_utils.py / backup_store.py / atomic.py
+│   └── native_bridge.py / native_manifest.py / integrity.py / guard.py / sntp.py
+├── core/                           # business core (pure logic)
+│   ├── name_engine.py              # drawing: fair weighting / cooldowns / history
+│   ├── profiles.py                 # classroom profiles: counts/names/scores
+│   ├── name_sources.py / profile_lang.py   # roster binding / per-profile language (sidecar)
+│   ├── ja_mode.py / history_model.py / export_import.py / wipe_service.py
+├── infra/                          # infrastructure (lowest layer)
+│   ├── i18n.py                     # trilingual tr(zh,en,ja) / both()
+│   ├── paths.py                    # repo root lookup (no hardcoded dirname levels)
+│   └── crash_log.py / startup_log.py / single_instance.py / restart.py / updater.py
+├── ui/                             # presentation layer
+│   ├── main_window.py              # management panel, tray, language switching
+│   ├── points_window.py            # points panel + log viewer
+│   ├── profile_dialog.py           # profiles (ID mode / OCR button)
+│   ├── draw_popup.py / floating_ball.py / about_dialog.py
+│   ├── theme.py / widgets.py / anim.py / glyph_cache.py / ja_name.py
+│   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
+│   └── macos_window.py / win_window.py / genie.py
+├── ocr/                            # OCR grouping (optional dependency, standalone)
+│   ├── recognizer.py               # RapidOCR wrapper (lazy import)
+│   ├── grouping.py                 # text parsing + roster-constrained matching (leader first)
+│   └── review_dialog.py            # review dialog (never auto-closes)
+├── namepicker/                     # compatibility shim: old paths mapped to the new packages
+│   ├── __init__.py                 # sys.modules aliases, old imports keep working
+│   ├── _init_.md                   # full module responsibility guide
+│   └── native_backup/              # recoverable native binary copies (gz, spec path unchanged)
 ├── packaging/
 │   ├── windows/                     # PyInstaller spec, icon, version info, build.bat
 │   ├── macos/                       # PyInstaller spec, icns, build.command

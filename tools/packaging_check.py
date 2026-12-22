@@ -67,6 +67,25 @@ def main() -> int:
     workflow = read(".github/workflows/build-windows.yml")
     build_cmd = read("packaging/macos/build.command")
 
+    # ---- 拆包回归：任何构建/CI 脚本都不得再读旧版本路径 -------------
+    # 版本号是直接 sed/pathlib 读文件的（不走 import），兼容层救不了；
+    # 漏改一处 CI 就会拿到空版本号，出包静默变坏。
+    version_sources = [
+        ("windows spec", win_spec), ("macos spec", mac_spec),
+        ("macos build.command", build_cmd), ("build-windows.yml", workflow),
+        ("build-macos.yml", read(".github/workflows/build-macos.yml")),
+        ("release.yml", read(".github/workflows/release.yml")),
+        ("bump_version.py", read("tools/bump_version.py")),
+        ("_version.py", read("tools/_version.py")),
+        ("make_installer.bat", read("packaging/windows/make_installer.bat")),
+    ]
+    stale = [label for label, text in version_sources
+             if "namepicker/about_dialog.py" in text
+             or 'os.path.join(_ROOT, "namepicker", "about_dialog.py")' in text
+             or 'namepicker\\about_dialog.py' in text]
+    check("no stale version path in build/CI scripts", not stale,
+          "stale in: " + ", ".join(stale) if stale else "")
+
     # ---- specs ------------------------------------------------------
     for label, spec, exe in (
         ("windows", win_spec, "cmd_sign.exe"),
