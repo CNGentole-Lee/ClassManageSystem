@@ -159,7 +159,7 @@ jobs:
           python - <<'PY'
           import hashlib, pathlib, re, sys
 
-          manifest = pathlib.Path("namepicker/native_manifest.py").read_text(encoding="utf-8")
+          manifest = pathlib.Path("data/native_manifest.py").read_text(encoding="utf-8")
           pinned = set(re.findall(r"[0-9a-f]{64}", manifest))
           native_dir = pathlib.Path("dist/ClassManageSystem/_internal/native")
 

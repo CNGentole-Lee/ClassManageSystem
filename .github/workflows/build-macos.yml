@@ -16,6 +16,11 @@ on:
     paths:
       - "main.py"
       - "namepicker/**"
+      - "data/**"
+      - "core/**"
+      - "infra/**"
+      - "ui/**"
+      - "ocr/**"
       - "native/**"
       - "packaging/macos/**"
       - "tools/**"
@@ -24,6 +29,11 @@ on:
   pull_request:
     paths:
       - "namepicker/**"
+      - "data/**"
+      - "core/**"
+      - "infra/**"
+      - "ui/**"
+      - "ocr/**"
       - "native/**"
       - "packaging/macos/**"
   workflow_dispatch:
@@ -118,7 +128,7 @@ jobs:
         run: |
           python - <<'PY'
           import hashlib, pathlib, sys
-          manifest = pathlib.Path("namepicker/native_manifest.py").read_text(encoding="utf-8")
+          manifest = pathlib.Path("data/native_manifest.py").read_text(encoding="utf-8")
           bad = []
           for name in ("cmd_sign", "cmd_verify"):
               path = pathlib.Path("native") / name
@@ -163,7 +173,7 @@ jobs:
           python - <<'PY'
           import hashlib, pathlib, sys
           app = pathlib.Path("dist/ClassManageSystem.app/Contents/Frameworks/native")
-          manifest = pathlib.Path("namepicker/native_manifest.py").read_text(encoding="utf-8")
+          manifest = pathlib.Path("data/native_manifest.py").read_text(encoding="utf-8")
           bad = []
           for name in ("cmd_sign", "cmd_verify"):
               digest = hashlib.sha256((app / name).read_bytes()).hexdigest()

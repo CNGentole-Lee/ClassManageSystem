@@ -267,7 +267,7 @@ jobs:
           import hashlib, pathlib, re, sys
 
           pinned = set(re.findall(r"[0-9a-f]{64}",
-                                  pathlib.Path("namepicker/native_manifest.py")
+                                  pathlib.Path("data/native_manifest.py")
                                   .read_text(encoding="utf-8")))
           bad = []
           for path in sys.argv[1:]:
@@ -293,7 +293,7 @@ jobs:
           import hashlib, pathlib, re, sys
 
           app = pathlib.Path(sys.argv[1])
-          manifest = pathlib.Path("namepicker/native_manifest.py").read_text(encoding="utf-8")
+          manifest = pathlib.Path("data/native_manifest.py").read_text(encoding="utf-8")
           pinned = set(re.findall(r"[0-9a-f]{64}", manifest))
 
           bad = []

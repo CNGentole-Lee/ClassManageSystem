@@ -86,6 +86,19 @@ def main() -> int:
     check("no stale version path in build/CI scripts", not stale,
           "stale in: " + ", ".join(stale) if stale else "")
 
+    # 拆包回归：CI 里的 manifest 路径与 macOS paths 触发器也要跟着新包走
+    ci_texts = [read(".github/workflows/build-windows.yml"),
+                read(".github/workflows/build-macos.yml"),
+                read(".github/workflows/release.yml")]
+    stale_manifest = [i for i, t in enumerate(ci_texts)
+                      if "namepicker/native_manifest.py" in t]
+    check("no stale native_manifest path in CI", not stale_manifest,
+          "workflows: " + str(stale_manifest))
+    mac_ci = read(".github/workflows/build-macos.yml")
+    check("macOS CI triggers on all layered packages",
+          all(f'- "{d}/**"' in mac_ci
+              for d in ("data", "core", "infra", "ui", "ocr")))
+
     # ---- specs ------------------------------------------------------
     for label, spec, exe in (
         ("windows", win_spec, "cmd_sign.exe"),
