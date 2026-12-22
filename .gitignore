@@ -282,6 +282,12 @@ native/cmd_native.exe
 # 注意必须写成 /Data/（只匹配仓库根）：裸写 Data/ 会大小写不敏感地
 # 误伤 resources/data/ —— 那是日语模式的 Unihan 音读表，必须进仓库。
 /Data/
+# 2026-12-22 拆包：持久化代码包叫 data/，在大小写不敏感卷上会被 /Data/ 误伤。
+# Git 不深入被忽略的目录，所以先放行目录，再把目录内所有内容重新忽略，
+# 最后只放行 .py 源码。这样运行时 Data/ledger.esc 仍被忽略。
+!/data/
+/data/*
+!/data/*.py
 startup.log
 crash.log
 

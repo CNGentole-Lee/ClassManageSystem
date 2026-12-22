@@ -1,6 +1,30 @@
-# 班级多用教学辅助终端：包内文件职责说明
+# 班级多用教学辅助终端：模块职责说明
 
-> 程序入口为同级目录下的 `main.py`。`main.py` 负责组装下列组件、连接 Qt 信号，并进入事件循环。本文件仅包含说明，不含任何可执行代码。
+> 程序入口为仓库根目录的 `main.py`。它负责组装下列组件、连接 Qt 信号，并进入事件循环。
+> 本文件仅包含说明，不含任何可执行代码。
+
+## 总览：四个分层包 + 兼容外观（2026-12-22 拆包后）
+
+原来 43 个模块全挤在 `namepicker/`，现已按职责拆到四个顶层包；`namepicker/`
+保留为**纯兼容外观**（`namepicker/__init__.py` 把旧路径注册到新模块），
+`main.py`、`tools/` 与打包配置里的 `from namepicker.xxx import ...` 全部照常工作。
+
+| 包 | 职责 | 模块 |
+|---|---|---|
+| `data/` | 持久化与安全链（事件链、配置、日志、次数、加密、原生桥接） | `ledger` `config_store` `log_store` `stats_store` `crypto_utils` `backup_store` `atomic` `native_bridge` `native_manifest` `integrity` `guard` `sntp` |
+| `core/` | 业务核心，纯逻辑（名单、公平抽取、预设分组、名单来源、日语模式、导出导入） | `name_engine` `profiles` `name_sources` `profile_lang` `ja_mode` `history_model` `export_import` `wipe_service` |
+| `infra/` | 基础设施（三语文案、日志、单实例、重启、更新、路径定位） | `i18n` `crash_log` `startup_log` `single_instance` `restart` `updater` `paths` |
+| `ui/` | 界面层（主窗口、积分面板、预设窗口、抽签弹窗、悬浮球、关于、主题、日语三行名、平台窗口） | `main_window` `points_window` `profile_dialog` `draw_popup` `floating_ball` `about_dialog` `dialogs` `widgets` `legacy_dialog` `wipe_dialog` `theme` `anim` `glyph_cache` `ja_name` `genie` `macos_window` `win_window` |
+| `namepicker/` | **兼容外观**：只保留 `__init__.py`、`_init_.md`（本文件）与 `native_backup/` 数据 | 无新增模块 |
+
+**依赖方向**：`ui → core → data → infra`（`infra` 最底层，不依赖其它层）。
+`data/config_store` 依赖 `core/profiles` 是历史遗留的反向引用，通过兼容层解析，不构成循环。
+
+**新代码规约**：直接 `from core.name_engine import NameEngine` 这样 import 分层包；
+不要再往 `namepicker/` 加模块。需要定位仓库根时用 `infra/paths.py::repo_root()`，
+不要数 `dirname` 层数（拆层后层数不再固定）。
+
+**下文各章节标题中的文件名**，按上表所属包查找（例如 `### config_store.py` 现在位于 `data/config_store.py`）。
 
 ## 零、先读这一节：两个闭源程序与七道检查
 

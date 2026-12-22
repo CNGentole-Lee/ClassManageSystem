@@ -84,7 +84,7 @@ def main() -> int:
               '"native"' in spec and "LICENSE" in spec)
 
     # ---- native integrity manifest ---------------------------------
-    manifest = read("namepicker/native_manifest.py")
+    manifest = read("data/native_manifest.py")
     check("native manifest exists", bool(manifest))
     import hashlib as _hashlib
     for rel in ("native/cmd_sign", "native/cmd_verify",

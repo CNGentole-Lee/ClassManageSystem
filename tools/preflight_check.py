@@ -32,12 +32,12 @@ REQUIRED = [
     "NOTICE",
     "THIRD-PARTY-NOTICES.md",
     # 事件链与安全
-    "namepicker/ledger.py",
-    "namepicker/native_bridge.py",
-    "namepicker/native_manifest.py",
-    "namepicker/integrity.py",
-    "namepicker/guard.py",
-    "namepicker/sntp.py",
+    "data/ledger.py",
+    "data/native_bridge.py",
+    "data/native_manifest.py",
+    "data/integrity.py",
+    "data/guard.py",
+    "data/sntp.py",
     # 原生程序与还原副本
     "native/cmd_sign",
     "native/cmd_verify",

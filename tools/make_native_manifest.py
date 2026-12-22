@@ -6,7 +6,7 @@ Run after rebuilding the native module:
     python tools/make_native_manifest.py
 
 It writes:
-    namepicker/native_manifest.py        pinned SHA-256 per platform
+    data/native_manifest.py        pinned SHA-256 per platform
     namepicker/native_backup/<name>.gz   pristine copies used for one-click restore
 """
 
@@ -31,7 +31,7 @@ TARGETS = {
     ("win32", "verify"): os.path.join(_ROOT, "native", "cmd_verify.exe"),
 }
 BACKUP_DIR = os.path.join(_ROOT, "namepicker", "native_backup")
-MANIFEST = os.path.join(_ROOT, "namepicker", "native_manifest.py")
+MANIFEST = os.path.join(_ROOT, "data", "native_manifest.py")
 
 
 def main() -> int:

@@ -2,7 +2,7 @@
 
 Why: PyInstaller re-signs the binaries it collects, which changes their bytes.
 The app checks the bundled binaries against the pinned hashes in
-`namepicker/native_manifest.py` at startup, so a re-signed copy would look
+`data/native_manifest.py` at startup, so a re-signed copy would look
 "tampered" and trigger a needless restore on first run.
 
 This step runs after PyInstaller and overwrites the bundled copies with the
@@ -31,7 +31,7 @@ from _encoding import utf8_output
 
 utf8_output()
 
-MANIFEST = os.path.join(_ROOT, "namepicker", "native_manifest.py")
+MANIFEST = os.path.join(_ROOT, "data", "native_manifest.py")
 BACKUP_DIR = os.path.join(_ROOT, "namepicker", "native_backup")
 
 
