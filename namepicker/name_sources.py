@@ -170,6 +170,75 @@ def unbind_profile(pid: int) -> None:
     bind_profile(pid, "")
 
 
+def source_names(src: dict | None) -> list[str] | None:
+    """只读解析一个 source 对应的名单；取不到返回 None（不改动引擎）。
+
+    供预设窗口按「这个预设绑定的名单」显示并保存分组：
+    以前窗口永远拿引擎当前名单，绑定了别的名单的预设一保存就会被截断。
+    """
+    if not src:
+        return None
+    kind = src.get("kind")
+    if kind == "file":
+        path = src.get("value", "")
+        if not path or not os.path.isfile(path):
+            return None
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                return [line.strip() for line in fh
+                        if line.strip() and not line.strip().startswith("#")]
+        except OSError:
+            return None
+    if kind == "range":
+        try:
+            a, b = str(src.get("value", "")).split("-", 1)
+            start, end = int(a), int(b)
+            if start > end:
+                start, end = end, start
+            return [str(i) for i in range(start, end + 1)]
+        except Exception:
+            return None
+    return None
+
+
+def id_mode_count(src: dict | None) -> int:
+    """若 source 是学号模式的 1-N 范围，返回 N；否则返回 0。"""
+    if not src or src.get("kind") != "range":
+        return 0
+    value = str(src.get("value", ""))
+    if not value.startswith("1-"):
+        return 0
+    try:
+        count = int(value[2:])
+    except ValueError:
+        return 0
+    return count if count >= 1 else 0
+
+
+def remember_ids(count: int) -> dict:
+    """学号模式：记住 1..count 的纯数字名单（复用范围名单存储）。"""
+    return remember_range(1, max(1, int(count)))
+
+
+def roster_matches_profile(pid: int, current: list[str]) -> bool:
+    """引擎当前名单是否就是该预设绑定的那一份。
+
+    未绑定 → True（语义是「沿用当前名单」）；
+    已绑定但来源缺失 / 文件读不到 / 内容对不上 → False。
+    调用方据此避免拿另一份名单去 resize 预设的成员表 —— 那会把分组截断丢失。
+    """
+    if not pid:
+        return True
+    bound = profile_source(pid)
+    if not bound:
+        return True
+    src = get_source(bound)
+    names = source_names(src) if src else None
+    if names is None:
+        return False
+    return list(names) == list(current)
+
+
 def load_source(engine, src: dict) -> bool:
     """把一个 source 真正加载到引擎。返回是否成功。"""
     if not src:

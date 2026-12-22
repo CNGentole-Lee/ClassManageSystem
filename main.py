@@ -410,11 +410,19 @@ def main():
         """把当前预设的「人 → 组」映射交给引擎；没有预设就清空（纯个人权重）。"""
         current = engine.get_names()
         profile = profile_store.active()
-        # 名单长度变了就先对齐：次数表按下标存，数组不够长的话，
-        # 新下标上的 draw 事件会被静默丢弃（公平计数会悄悄丢）。
-        if profile is not None and profile_store.sync_roster(len(current), profile["id"]):
-            profile = profile_store.active()
-        if profile and profile["group_count"] > 0:
+        # 只有当前名单确实属于这个预设时，才允许按人数对齐/套用分组。
+        # 以前不管名单是不是这个预设绑定的，一律 sync_roster(len(current))：
+        # 切到「化学(38人)」但化学名单不在本机、仍沿用「日语(25人)」时，
+        # 会拿 25 去 resize 化学的成员表，把 38 人的分组截断丢掉；反向也会串组。
+        from namepicker import name_sources as NS
+        roster_ok = (profile is None
+                     or NS.roster_matches_profile(profile["id"], current))
+        if profile is not None and roster_ok:
+            # 名单长度变了就先对齐：次数表按下标存，数组不够长的话，
+            # 新下标上的 draw 事件会被静默丢弃（公平计数会悄悄丢）。
+            if profile_store.sync_roster(len(current), profile["id"]):
+                profile = profile_store.active()
+        if profile and profile["group_count"] > 0 and roster_ok:
             member_of = {}
             for index, group in enumerate(profile["members"]):
                 if group > 0 and index < len(current):

@@ -13,8 +13,9 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog,
-    QLabel, QMessageBox, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout,
+    QInputDialog, QLabel, QMessageBox, QPushButton, QScrollArea, QSpinBox,
+    QVBoxLayout, QWidget,
 )
 
 from . import dialogs, theme
@@ -41,6 +42,7 @@ class ProfileDialog(QDialog):
         self._current_id = 0
         self._pending: dict[int, int] = {}      # 下标 -> 组号（未保存的改动）
         self._group_buttons: list[QPushButton] = []
+        self._loading = False                   # 载入预设时屏蔽联动刷新
 
         self.setWindowTitle(tr("预设（分组）", "Profiles (groups)", "プリセット（グループ）"))
         # 组数最多 24，一行要塞下名字 + 状态 + 组号按钮 + 未分组，
@@ -136,8 +138,35 @@ class ProfileDialog(QDialog):
                "Which list this profile uses; 'None' keeps the current list.",
                "このプリセットが使う名簿。「バインドなし」なら現在の名簿を維持します。"))
         self._refresh_names_combo()
+        self._names_combo.currentIndexChanged.connect(self._on_names_combo_changed)
         rule.addWidget(self._names_combo)
         layout.addLayout(rule)
+
+        # Q2：学号模式 —— 不绑定外部名单，直接用 1..N 的学号名单，勾选后选人数
+        idmode_row = QHBoxLayout()
+        self._idmode_check = QCheckBox(
+            tr("使用学号模式", "Use ID mode", "学籍番号モードを使う"))
+        self._idmode_check.setToolTip(
+            tr("勾选后这个预设改用 1 到「人数」的学号名单，不需要绑定外部名单文件。",
+               "When checked this profile uses a numeric list 1..count instead of "
+               "binding an external list file.",
+               "チェックすると、外部名簿をバインドせず 1〜「人数」の学籍番号名簿を使います。"))
+        self._idmode_check.toggled.connect(self._on_idmode_toggled)
+        idmode_row.addWidget(self._idmode_check)
+        self._idmode_lbl = QLabel(tr("人数：", "Count:", "人数:"))
+        idmode_row.addWidget(self._idmode_lbl)
+        self._idmode_spin = QSpinBox()
+        self._idmode_spin.setRange(1, 999)
+        self._idmode_spin.setValue(30)
+        self._idmode_spin.setEnabled(False)
+        self._idmode_spin.setToolTip(
+            tr("学号模式的人数（生成 1 到该人数的名单）。",
+               "How many student IDs (the list becomes 1..count).",
+               "学籍番号モードの人数（1〜この人数の名簿を生成します）。"))
+        self._idmode_spin.valueChanged.connect(self._on_idmode_count_changed)
+        idmode_row.addWidget(self._idmode_spin)
+        idmode_row.addStretch(1)
+        layout.addLayout(idmode_row)
 
         # 操作说明：讲清楚每个按钮做什么、0 组意味着什么
         self._hint = QLabel("")
@@ -175,6 +204,18 @@ class ProfileDialog(QDialog):
         self._lbl_groups.setText(tr("组数：", "Groups:", "グループ数:"))
         self._lbl_sizes.setText(tr("人数：", "Sizes:", "人数:"))
         self._lbl_lang.setText(tr("语言：", "Language:", "言語:"))
+        self._idmode_lbl.setText(tr("人数：", "Count:", "人数:"))
+        self._idmode_check.setText(
+            tr("使用学号模式", "Use ID mode", "学籍番号モードを使う"))
+        self._idmode_check.setToolTip(
+            tr("勾选后这个预设改用 1 到「人数」的学号名单，不需要绑定外部名单文件。",
+               "When checked this profile uses a numeric list 1..count instead of "
+               "binding an external list file.",
+               "チェックすると、外部名簿をバインドせず 1〜「人数」の学籍番号名簿を使います。"))
+        self._idmode_spin.setToolTip(
+            tr("学号模式的人数（生成 1 到该人数的名单）。",
+               "How many student IDs (the list becomes 1..count).",
+               "学籍番号モードの人数（1〜この人数の名簿を生成します）。"))
         self._new_btn.setText(tr("新建", "New", "新規作成"))
         self._del_btn.setText(tr("删除", "Delete", "削除"))
         self._split_btn.setText(tr("修改分组人数", "Change grouping", "グループ人数を変更"))
@@ -245,6 +286,13 @@ class ProfileDialog(QDialog):
         for src in NS.all_sources():
             self._names_combo.addItem(src.get("label", ""), src.get("id", ""))
         idx = self._names_combo.findData(cur)
+        if cur and idx < 0:
+            # 绑定的名单记录已经不在记忆里：保留一个占位项，别悄悄回落成「不绑定」，
+            # 否则保存时会拿当前名单去覆盖这个预设（Q1 的另一种触发方式）。
+            self._names_combo.addItem(
+                tr("（绑定的名单已失效）", "(bound list missing)",
+                   "（紐づく名簿が見つかりません）"), cur)
+            idx = self._names_combo.findData(cur)
         self._names_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self._names_combo.blockSignals(False)
 
@@ -270,13 +318,78 @@ class ProfileDialog(QDialog):
         idx = self._lang_combo.findData(cur_lang)
         self._lang_combo.setCurrentIndex(max(0, idx))
         self._lang_combo.setEnabled(bool(profile))
-        # 名单绑定
+        # 名单绑定 / 学号模式
         self._refresh_names_combo()
-        self._names_combo.setEnabled(bool(profile))
+        from . import name_sources as NS
+        bound = NS.profile_source(self._current_id) if self._current_id else ""
+        src = NS.get_source(bound) if bound else None
+        id_count = NS.id_mode_count(src)
+        self._loading = True
+        try:
+            self._idmode_check.setChecked(bool(id_count))
+            if id_count:
+                self._idmode_spin.setValue(id_count)
+        finally:
+            self._loading = False
+        self._sync_mode_enabled(bool(profile))
 
         self._del_btn.setEnabled(bool(profile))
         self._save_btn.setEnabled(bool(profile))
         self._rebuild_rows()
+
+    # --- 当前预设对应的名单 ---
+
+    def _preset_names(self) -> list[str] | None:
+        """当前窗口状态下这个预设对应的名单；None = 绑定的名单取不到。
+
+        Q1：不能永远拿引擎当前的名单（``_names_supplier``）——
+        在日语名单加载时编辑化学预设，会对着 25 个日语名字显示/保存
+        化学 38 人的分组，一保存就把成员表截成 25 人。
+        """
+        if self._idmode_check.isChecked():
+            count = int(self._idmode_spin.value())
+            return [str(i) for i in range(1, count + 1)]
+        from . import name_sources as NS
+        sid = self._names_combo.currentData() or ""
+        if sid:
+            src = NS.get_source(sid)
+            return NS.source_names(src) if src else None
+        return list(self._names_supplier())
+
+    def _sync_mode_enabled(self, has_profile: bool) -> None:
+        checked = self._idmode_check.isChecked()
+        self._idmode_check.setEnabled(has_profile)
+        self._idmode_spin.setEnabled(has_profile and checked)
+        self._names_combo.setEnabled(has_profile and not checked)
+
+    def _on_idmode_toggled(self, checked: bool) -> None:
+        if not self._loading:
+            from . import name_sources as NS
+            if checked:
+                # 勾选时默认带出当前名单人数，老师只需微调
+                names = list(self._names_supplier())
+                if names:
+                    self._idmode_spin.blockSignals(True)
+                    self._idmode_spin.setValue(min(999, max(1, len(names))))
+                    self._idmode_spin.blockSignals(False)
+            else:
+                # 取消学号模式：如果下拉还停在 1-N 的学号源，回到「不绑定名单」
+                sid = self._names_combo.currentData() or ""
+                src = NS.get_source(sid) if sid else None
+                if NS.id_mode_count(src):
+                    self._names_combo.blockSignals(True)
+                    self._names_combo.setCurrentIndex(0)
+                    self._names_combo.blockSignals(False)
+        self._sync_mode_enabled(bool(self._current_id))
+        self._rebuild_rows()
+
+    def _on_idmode_count_changed(self, _value: int) -> None:
+        if not self._loading and self._idmode_check.isChecked():
+            self._rebuild_rows()
+
+    def _on_names_combo_changed(self, _index: int) -> None:
+        if not self._loading:
+            self._rebuild_rows()
 
     # --- 名单 ---
 
@@ -291,10 +404,22 @@ class ProfileDialog(QDialog):
                 widget.deleteLater()
         self._group_buttons = []
 
-        names = list(self._names_supplier())
-        self._empty_label.setText(
-            "" if names else tr("还没有加载名单。先在主面板导入名单，再回来分组。",
-                                "No names loaded yet. Import a name list first.", "名簿が読み込まれていません。先にメインパネルで名簿をインポートしてから割り当ててください。"))
+        names = self._preset_names()
+        if names is None:
+            self._empty_label.setText(tr(
+                "这个预设绑定的名单找不到（文件被移动或删除了）。\n"
+                "请重新选择名单、取消绑定，或勾选「使用学号模式」。",
+                "The list bound to this profile cannot be found (the file was "
+                "moved or deleted).\nPick another list, unbind it, or turn on "
+                "\"Use ID mode\".",
+                "このプリセットに紐づく名簿が見つかりません（ファイルが移動または削除されました）。\n"
+                "別の名簿を選ぶか、バインドを解除するか、「学籍番号モードを使う」をチェックしてください。"))
+            names = []
+        else:
+            self._empty_label.setText(
+                "" if names else tr("还没有加载名单。先在主面板导入名单，再回来分组。",
+                                    "No names loaded yet. Import a name list first.",
+                                    "名簿が読み込まれていません。先にメインパネルで名簿をインポートしてから割り当ててください。"))
         self._split_btn.setEnabled(bool(names) and bool(self._current_id)
                                    and self._group_spin.value() > 0)
 
@@ -380,7 +505,7 @@ class ProfileDialog(QDialog):
             self._sizes_label.setStyleSheet(
                 f"color: {theme.c('faint')}; font-size: 12px;")
             return
-        names = self._names_supplier()
+        names = self._preset_names() or []
         if not names:
             self._sizes_label.setText("")
             return
@@ -434,7 +559,7 @@ class ProfileDialog(QDialog):
 
     def _on_split(self) -> None:
         """均分：先确认，再只填进界面（不动磁盘）。"""
-        names = list(self._names_supplier())
+        names = self._preset_names()
         if not names:
             return
         group_count = self._group_spin.value()
@@ -505,7 +630,20 @@ class ProfileDialog(QDialog):
     def _on_save(self) -> None:
         if not self._current_id:
             return
-        names = list(self._names_supplier())
+        names = self._preset_names()
+        if names is None:
+            # Q1：绑定的名单取不到时绝不能拿别的名单去覆盖，否则 38 人的分组会被截成 25
+            QMessageBox.warning(
+                self, tr("保存失败", "Could not save", "保存に失敗"),
+                tr("这个预设绑定的名单找不到（文件被移动或删除了），无法保存分组。\n"
+                   "请重新选择名单、取消绑定，或勾选「使用学号模式」。",
+                   "The list bound to this profile cannot be found (the file was moved "
+                   "or deleted), so the grouping cannot be saved.\nPick another list, "
+                   "unbind it, or turn on \"Use ID mode\".",
+                   "このプリセットに紐づく名簿が見つからないため、グループを保存できません。\n"
+                   "別の名簿を選ぶか、バインドを解除するか、「学籍番号モードを使う」をチェックしてください。"))
+            return
+        names = list(names)
         group_count = self._group_spin.value()
         try:
             profile = self._store.get(self._current_id) or {}
@@ -527,7 +665,12 @@ class ProfileDialog(QDialog):
         # 预设语言 / 名单绑定单独存旁路（不是事件链字段）
         from . import profile_lang, name_sources
         profile_lang.set_lang(self._current_id, self._lang_combo.currentData() or "")
-        name_sources.bind_profile(self._current_id, self._names_combo.currentData() or "")
+        if self._idmode_check.isChecked():
+            # Q2：学号模式绑定 1..N 的范围名单，切预设时按这个人数生成 1..N
+            src = name_sources.remember_ids(int(self._idmode_spin.value()))
+            name_sources.bind_profile(self._current_id, src["id"])
+        else:
+            name_sources.bind_profile(self._current_id, self._names_combo.currentData() or "")
         self.saved.emit()
         self._refresh_combo()
         self._load_current()
