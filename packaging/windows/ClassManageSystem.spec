@@ -27,9 +27,9 @@ ICON = os.path.join(SPECPATH, "app.ico")
 
 
 def app_version() -> str:
-    """版本号从 namepicker/about_dialog.py 读取，避免两处手工同步。"""
+    """版本号从 ui/about_dialog.py 读取，避免两处手工同步。"""
     import re
-    source = os.path.join(ROOT, "namepicker", "about_dialog.py")
+    source = os.path.join(ROOT, "ui", "about_dialog.py")
     try:
         with open(source, encoding="utf-8") as fh:
             match = re.search(r'^VERSION\s*=\s*"([^"]+)"', fh.read(), re.M)

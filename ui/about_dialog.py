@@ -216,6 +216,8 @@ DEPENDENCIES = [
     ("cffi", "2.x", "MIT-0", ""),
     ("pycparser", "3.x", "BSD-3-Clause", ""),
     ("pypinyin", "0.55.0", "MIT", "vendored"),
+    ("RapidOCR", "3.10.x", "Apache-2.0", "optional-ocr"),
+    ("onnxruntime", "1.32.x", "MIT", "optional-ocr"),
     ("libsodium", "static", "ISC", "native-only"),
     ("Python", "3.14.x", "PSF-2.0", "bundled"),
 ]
@@ -226,6 +228,8 @@ DEPENDENCY_NOTES = {
     "native-only": ("仅存在于原生模块内部", "only inside the native module"),
     "bundled": ("打包时随附解释器", "interpreter bundled"),
     "vendored": ("源码内置、无需安装", "vendored in source, no install needed"),
+    "optional-ocr": ("可选：OCR 分组功能，需另行安装",
+                     "optional: OCR grouping, installed separately"),
 }
 
 

@@ -250,7 +250,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ### 下载可运行版本
 
-当前版本 **5.0.0**（`namepicker/about_dialog.py` 的 `VERSION = "5.0.0"`）。
+当前版本 **5.0.0**（`ui/about_dialog.py` 的 `VERSION = "5.0.0"`）。
 
 在 **GitHub Releases** 下载（若尚未发布，见 [打包](#打包) 自行构建）。
 
@@ -308,6 +308,11 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 首次启动会自动建一个 6 组的默认预设，开箱即可计分；
   之后删光了也不会再长回来（那是你的选择，不是 bug）。
 - 预设窗口里改完点「保存」才写链，误点不会产生事件。
+- **OCR 识别分组**（可选功能）：预设窗口的「OCR 识别分组」按钮可从手写分组照片里
+  识别名字，与当前名单一一对应后**弹窗公示结果、不自动关闭**；核对无误点「采用」
+  填入表格，再点「保存」才写链。识别不出的人保留「未分组」，不会强行塞进某组。
+  需另行安装依赖：`pip install -r requirements-ocr.txt`（Python 3.11+）；
+  未安装时程序照常运行，按钮会给出提示。详见 `ocr/` 包与第三方声明。
 
 > **升级到 4.0 前请先看一眼这行**：4.0 的链结构与 3.x 不兼容
 > （旧版把组名/分数存在全局，4.0 全部搬进预设）。旧链不会被改写，
@@ -322,7 +327,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 「隐藏悬浮球」：临时隐藏/显示悬浮球。
 - 「清空历史」：清空抽取历史与冷却，**保留**长期公平计数。
 - 「关于」：版本、版权、不担保声明与 Apache-2.0 许可证全文，并注明原生模块为闭源交付物（All Rights Reserved）、第三方组件（Qt 等）的许可证（托盘菜单与悬浮球右键里也有）。
-  版本号是**单一来源**：只改 `namepicker/about_dialog.py` 的 `VERSION` 一处即可：
+  版本号是**单一来源**：只改 `ui/about_dialog.py` 的 `VERSION` 一处即可：
   - Windows 打包时 spec 会把 `version_info.txt` 模板里的版本号替换掉，生成
     `version_info.generated.txt` 再交给 PyInstaller（模板不再手改）；
   - macOS 打包时 spec 直接读取 `VERSION`，填进 `CFBundleShortVersionString` / `CFBundleVersion`。
@@ -1409,7 +1414,7 @@ a default list of the numbers 1–99 is generated.
 
 ### Download a ready-to-run build
 
-Current version: **5.0.0** (`VERSION = "5.0.0"` in `namepicker/about_dialog.py`).
+Current version: **5.0.0** (`VERSION = "5.0.0"` in `ui/about_dialog.py`).
 
 Grab it from **GitHub Releases** (if nothing is published yet, see
 [Packaging](#en-packaging) and build it yourself).
@@ -1491,7 +1496,7 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - "About": version, copyright, the no-warranty notice and the full Apache-2.0 text,
   (also available from the tray menu and the ball's right-click menu).
   The version has a **single source of truth**: only edit `VERSION` in
-  `namepicker/about_dialog.py` (currently `5.0.0`):
+  `ui/about_dialog.py` (currently `5.0.0`):
   - the Windows spec substitutes it into the `version_info.txt` template and writes
     `version_info.generated.txt` for PyInstaller (the template is no longer edited by hand);
   - the macOS spec reads it directly for `CFBundleShortVersionString` / `CFBundleVersion`.

@@ -82,6 +82,14 @@ def main() -> int:
               "THIRD-PARTY-NOTICES.md" in spec)
         check(f"{label} spec bundles the native module license",
               '"native"' in spec and "LICENSE" in spec)
+        # 拆包回归：spec 用 os.path.join(ROOT, <层>, "about_dialog.py") 直接读文件
+        # 拿版本号（不走 import，兼容层救不了）。层目录写错会得到 0.0.0。
+        import re as _re_ver
+        _m = _re_ver.search(r'os\.path\.join\(ROOT,\s*"(\w+)",\s*"about_dialog\.py"\)', spec)
+        check(f"{label} spec version source exists",
+              bool(_m) and os.path.isfile(os.path.join(_ROOT, _m.group(1),
+                                                       "about_dialog.py")),
+              str(_m.group(1) if _m else "no version source"))
 
     # ---- native integrity manifest ---------------------------------
     manifest = read("data/native_manifest.py")

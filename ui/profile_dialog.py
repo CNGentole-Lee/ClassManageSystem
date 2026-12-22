@@ -13,9 +13,9 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout,
-    QInputDialog, QLabel, QMessageBox, QPushButton, QScrollArea, QSpinBox,
-    QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+    QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton, QScrollArea,
+    QSpinBox, QVBoxLayout, QWidget,
 )
 
 from namepicker import dialogs, theme
@@ -105,6 +105,16 @@ class ProfileDialog(QDialog):
                "only — nothing is saved until you click Save)", "現在の人数を各グループに均等割り当て（画面に入力するだけ、「保存」で反映）"))
         self._split_btn.clicked.connect(self._on_split)
         rule.addWidget(self._split_btn)
+
+        # OCR 智能分组：从手写照片识别并一一对应到名单（独立 ocr/ 包）
+        self._ocr_btn = QPushButton(tr("OCR 识别分组", "OCR grouping", "OCR グループ分け"))
+        self._ocr_btn.setToolTip(
+            tr("从手写分组照片识别名字，与当前名单对应后弹窗公示；采用后仍需点「保存」。",
+               "Recognise names from a photo of a handwritten list, match them to "
+               "the current roster, then show a review dialog. Press Save afterwards.",
+               "手書きのグループ表の写真から名前を認識し、現在の名簿と対応付けて確認画面を表示します。採用後は「保存」が必要です。"))
+        self._ocr_btn.clicked.connect(self._on_ocr)
+        rule.addWidget(self._ocr_btn)
         rule.addSpacing(12)
         # 人数汇总单独一行放，避免和按钮挤在一起把文字压扁
         self._lbl_sizes = QLabel(tr("人数：", "Sizes:", "人数:"))
@@ -222,6 +232,11 @@ class ProfileDialog(QDialog):
         self._split_btn.setToolTip(
             tr("按当前人数平均分配到各组（只填入界面，点「保存」才真正生效）",
                "Spread the current names evenly across the groups (fills the form only — nothing is saved until you click Save)", "現在の人数を各グループに均等割り当て（画面に入力するだけ、「保存」で反映）"))
+        self._ocr_btn.setText(tr("OCR 识别分组", "OCR grouping", "OCR グループ分け"))
+        self._ocr_btn.setToolTip(
+            tr("从手写分组照片识别名字，与当前名单对应后弹窗公示；采用后仍需点「保存」。",
+               "Recognise names from a photo of a handwritten list, match them to the current roster, then show a review dialog. Press Save afterwards.",
+               "手書きのグループ表の写真から名前を認識し、現在の名簿と対応付けて確認画面を表示します。採用後は「保存」が必要です。"))
         self._lang_combo.setToolTip(
             tr("设为「日本語」后，这个预设抽人时显示三行名（罗马音/假名/中文）。",
                "Set to Japanese to show 3-line names (romaji / kana / Chinese) when drawing in this profile.", "「日本語」にすると、このプリセットの抽選で三行名（ローマ字/かな/中国語）を表示します。"))
@@ -581,6 +596,73 @@ class ProfileDialog(QDialog):
             return
         self._pending = self._store.balanced_assignment(group_count, len(names))
         self._rebuild_rows()
+
+    def _on_ocr(self) -> None:
+        """OCR 识别分组：选图 → 识别 → 公示（不自动关）→ 采用后填入表格。
+
+        全程不写链；采用后仍要用户点「保存」。缺依赖时给明确提示，不崩。
+        """
+        from ocr import ReviewDialog, match_groups, parse_lines, recognizer_available
+        from ocr.recognizer import OcrUnavailable, recognize
+
+        names = self._preset_names()
+        if not names:
+            QMessageBox.information(
+                self, tr("无法识别", "Cannot recognise", "認識できません"),
+                tr("请先加载名单（或给这个预设绑定名单），OCR 需要名单来一一对应。",
+                   "Load a roster first (or bind one to this profile); OCR needs it "
+                   "to match names.",
+                   "まず名簿を読み込んでください（またはこのプリセットに名簿をバインド）。OCR は対応付けに名簿が必要です。"))
+            return
+        if not recognizer_available():
+            QMessageBox.warning(
+                self, tr("OCR 不可用", "OCR unavailable", "OCR を利用できません"),
+                tr("未安装 OCR 依赖。请执行：pip install rapidocr onnxruntime（需要 Python 3.11+）。",
+                   "OCR dependencies are missing. Run: pip install rapidocr onnxruntime "
+                   "(Python 3.11+ required).",
+                   "OCR 依存関係がありません。pip install rapidocr onnxruntime（Python 3.11+ 必要）を実行してください。"))
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr("选择分组照片", "Choose a group photo", "グループ表の写真を選択"),
+            "", tr("图片 (*.png *.jpg *.jpeg *.bmp);;所有文件 (*)",
+                   "Images (*.png *.jpg *.jpeg *.bmp);;All files (*)",
+                   "画像 (*.png *.jpg *.jpeg *.bmp);;すべてのファイル (*)"))
+        if not path:
+            return
+        try:
+            lines = recognize(path)
+        except OcrUnavailable as exc:
+            QMessageBox.warning(self, tr("识别失败", "Recognition failed", "認識に失敗"), str(exc))
+            return
+        result = match_groups(parse_lines(lines), names)
+        if not result.groups:
+            QMessageBox.information(
+                self, tr("没有识别到分组", "No groups found", "グループが見つかりません"),
+                tr("图片里没有识别出分组。请换一张更清晰的照片，或继续用手动分组。",
+                   "No groups were recognised. Try a clearer photo, or keep using "
+                   "manual grouping.",
+                   "グループを認識できませんでした。より鮮明な写真を試すか、手動での割り当てを利用してください。"))
+            return
+        review = ReviewDialog(result, names, self)
+        review.exec()
+        if not review.adopted:
+            return
+        # 采用：只填界面，不写链（保存仍走 _on_save）
+        pending: dict[int, int] = {}
+        for group, indices in result.groups.items():
+            for index in indices:
+                pending[index] = group
+        self._pending = pending
+        self._rebuild_rows()
+        QMessageBox.information(
+            self, tr("已填入", "Filled in", "入力しました"),
+            tr("分组已填入表格（{n} 人已分组，{u} 人未分组）。\n"
+               "请核对后点「保存」才会真正写入。",
+               "Groups filled into the form ({n} grouped, {u} ungrouped).\n"
+               "Review them, then press Save to persist.",
+               "グループを表に入力しました（{n} 名割り当て、{u} 名未割り当て）。\n"
+               "確認して「保存」を押すと反映されます。",
+               n=sum(len(v) for v in result.groups.values()), u=len(result.unmatched)))
 
     def _on_new(self) -> None:
         name, ok = QInputDialog.getText(
