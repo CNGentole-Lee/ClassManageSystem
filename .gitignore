@@ -313,10 +313,11 @@ native_副本*/
 build-info.txt
 
 # 用户导入的花名册：根目录 *.txt 一律忽略，避免真实名单被提交。
-# 例外：默认 1-99 纯数字名单 names.txt，以及依赖清单 requirements.txt。
+# 例外：默认 1-99 纯数字名单 names.txt，以及两份依赖清单。
 /*.txt
 !/names.txt
 !/requirements.txt
+!/requirements-ocr.txt
 
 # 广告素材与生成脚本：本地保留，不入库
 marketing/
