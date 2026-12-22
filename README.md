@@ -313,16 +313,16 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 预设窗口里改完点「保存」才写链，误点不会产生事件。
 - **学号模式**：预设里勾选「使用学号模式」并填人数，这个预设就用 1..N 的学号名单，
   切过去自动生效；不勾则沿用绑定的外部名单，其他分组逻辑不变。
-- **OCR 识别分组**（可选功能，5.1 新增）：预设窗口的「OCR 识别分组」按钮从**手写分组
+- **OCR 识别分组**（内置功能，5.1 新增，开箱即用）：预设窗口的「OCR 识别分组」按钮从**手写分组
   照片**里识别名字，与当前名单一一对应：
   - **名单约束 + 组长优先**：只在当前名单里找对应，先锁定每组组长再分配组员，
     近似名（如 程明远 / 程明轩）不会串到别的组；实测手写样图 6 组 33 人全对。
   - **公示不自动关**：识别后弹窗列出每组名单与未识别的人，**不会自动关闭**，
     必须老师当场核对；点「采用」只填入表格，再点「保存」才写链。
   - **失败不硬塞**：识别不出或看不清的人保留「未分组」，并在公示里单独列出。
-  - **离线不上传**：RapidOCR 模型随依赖离线运行，照片不上传任何服务器。
-  - 需另装 `pip install -r requirements-ocr.txt`（Python 3.11+）；未装时程序照常运行，
-    按钮给出提示。许可与归属见 `THIRD-PARTY-NOTICES.md`。
+  - **离线不上传**：RapidOCR 模型随安装包离线运行，照片不上传任何服务器。
+  - **无需选装**：RapidOCR / onnxruntime 已随主依赖与安装包内置（`requirements.txt`），
+    安装即用。许可与归属见 `THIRD-PARTY-NOTICES.md`。
 
 > **升级到 4.0 前请先看一眼这行**：4.0 的链结构与 3.x 不兼容
 > （旧版把组名/分数存在全局，4.0 全部搬进预设）。旧链不会被改写，
@@ -809,8 +809,8 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   ├── theme.py / widgets.py / anim.py / glyph_cache.py / ja_name.py
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
-├── ocr/                            # OCR 智能分组（可选依赖，独立包）
-│   ├── recognizer.py               # RapidOCR 封装（延迟导入）
+├── ocr/                            # OCR 智能分组（依赖随包内置，独立包）
+│   ├── recognizer.py               # RapidOCR 封装（内置依赖，延迟加载）
 │   ├── grouping.py                 # 文本解析 + 名单约束匹配（组长优先）
 │   └── review_dialog.py            # 公示弹窗（不自动关）
 ├── namepicker/                     # 兼容外观：只保留 __init__.py 把旧路径映射到新包
@@ -1485,7 +1485,7 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - **ID mode**: tick "Use ID mode" in the profile window and set a count; that profile
   then uses a numeric 1..N roster, applied automatically when switching to it. Without
   it, the bound external roster is used. Grouping logic is otherwise unchanged.
-- **OCR grouping** (optional, new in 5.1): the "OCR grouping" button in the profile
+- **OCR grouping** (built in, new in 5.1, ready out of the box): the "OCR grouping" button in the profile
   window recognises names from a **photo of a handwritten group list** and matches them
   one-to-one against the current roster:
   - **Roster-constrained, leader-first matching**: only names in the current roster are
@@ -1496,8 +1496,8 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
     a teacher must review it. "Adopt" only fills the form — press Save to persist.
   - **No forced assignment**: unrecognised people stay ungrouped and are listed separately.
   - **Fully offline**: RapidOCR models run locally; photos are never uploaded.
-  - Install with `pip install -r requirements-ocr.txt` (Python 3.11+). Without it the app
-    works normally and the button explains what is missing. See `THIRD-PARTY-NOTICES.md`.
+  - **No extra install**: RapidOCR / onnxruntime ship with the normal requirements and
+    installers (`requirements.txt`). See `THIRD-PARTY-NOTICES.md`.
 
 > **Read this before upgrading to 4.0**: the 4.0 chain is not compatible with 3.x
 > (3.x kept names and scores globally; 4.0 moves all of it into profiles). The old chain is
@@ -2045,8 +2045,8 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   ├── theme.py / widgets.py / anim.py / glyph_cache.py / ja_name.py
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
-├── ocr/                            # OCR grouping (optional dependency, standalone)
-│   ├── recognizer.py               # RapidOCR wrapper (lazy import)
+├── ocr/                            # OCR grouping (dependencies bundled, standalone)
+│   ├── recognizer.py               # RapidOCR wrapper (bundled, lazy-loaded)
 │   ├── grouping.py                 # text parsing + roster-constrained matching (leader first)
 │   └── review_dialog.py            # review dialog (never auto-closes)
 ├── namepicker/                     # compatibility shim: old paths mapped to the new packages

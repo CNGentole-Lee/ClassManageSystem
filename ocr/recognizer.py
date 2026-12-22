@@ -1,8 +1,7 @@
 """RapidOCR 封装 —— 识别图片里的文字行，返回 GroupLine 列表。
 
-依赖是**可选的**：没装 rapidocr/onnxruntime 时导入本模块不会崩，
-只有真正调用 recognize() 才报「未安装」并提示安装命令。
-这样主程序在无 OCR 依赖的机器上照常运行，只是 OCR 按钮不可用。
+依赖随程序内置（requirements.txt / 打包 spec 都包含 rapidocr + onnxruntime）：
+开箱即用，用户无需单独选装。仍保留延迟导入，避免启动时加载 ONNX 运行时。
 
 选型与许可见 .workbuddy/dev-notes/ocr-grouping-plan.md：
 RapidOCR 3.x，Apache-2.0（代码与随包 PP-OCRv6 模型均是）。
@@ -24,7 +23,7 @@ class OcrUnavailable(RuntimeError):
 
 
 def available() -> bool:
-    """当前环境能否使用 OCR（Python 3.11+ 且装了 rapidocr + onnxruntime）。"""
+    """当前环境能否使用 OCR（内置的 rapidocr + onnxruntime 是否完整）。"""
     try:
         import rapidocr  # noqa: F401
         import onnxruntime  # noqa: F401
@@ -41,8 +40,8 @@ def recognize(image_path: str) -> list[GroupLine]:
         from rapidocr import RapidOCR
     except ImportError as exc:
         raise OcrUnavailable(
-            "未安装 OCR 依赖。请执行：pip install rapidocr onnxruntime"
-            "（需要 Python 3.11+）") from exc
+            "OCR 组件缺失（rapidocr / onnxruntime）。请重新安装程序；"
+            "从源码运行请执行 pip install -r requirements.txt（Python 3.11+）。") from exc
     try:
         engine = RapidOCR()
         result = engine(image_path)

@@ -101,7 +101,7 @@ following third-party components, each retaining its own license and copyright.
 
 ---
 
-## 可选依赖 / Optional dependencies（OCR 智能分组，需另行安装）
+## 随包依赖 / Bundled dependencies（OCR 智能分组，随程序内置）
 
 ### RapidOCR
 
@@ -109,10 +109,10 @@ following third-party components, each retaining its own license and copyright.
 - 许可证 / License: **Apache-2.0**（源代码与随包 PP-OCRv6 det/rec/cls 模型均是）
 - 版权 / Copyright: RapidOCR Authors；上游模型权重版权归百度 / PaddleOCR 权利人
 - 主页 / Homepage: https://github.com/RapidAI/RapidOCR
-- 说明：仅用于「OCR 识别分组」功能，延迟导入；未安装时程序照常运行，
-  该按钮给出安装提示。模型随 wheel 离线分发，不联网、不上传任何数据。
-  Used only by the optional OCR grouping feature (lazy-imported). The app works
-  without it; models ship inside the wheel and run fully offline.
+- 说明：用于内置的「OCR 识别分组」功能，随程序一起打包（延迟加载，启动时不加载引擎）；
+  模型文件随机分发，离线运行，不联网、不上传任何数据。
+  Ships with the app for the built-in OCR grouping feature (lazy-loaded at runtime);
+  models are bundled and run fully offline without uploading any data.
 
 ### onnxruntime
 
@@ -120,7 +120,7 @@ following third-party components, each retaining its own license and copyright.
 - 许可证 / License: **MIT**
 - 版权 / Copyright: Microsoft Corporation and contributors
 - 主页 / Homepage: https://github.com/microsoft/onnxruntime
-- 说明：RapidOCR 的推理后端，同上为可选依赖。
+- 说明：RapidOCR 的推理后端，随程序一起打包分发。
 
 ---
 

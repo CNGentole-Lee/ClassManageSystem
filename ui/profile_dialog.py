@@ -600,7 +600,7 @@ class ProfileDialog(QDialog):
     def _on_ocr(self) -> None:
         """OCR 识别分组：选图 → 识别 → 公示（不自动关）→ 采用后填入表格。
 
-        全程不写链；采用后仍要用户点「保存」。缺依赖时给明确提示，不崩。
+        全程不写链；采用后仍要用户点「保存」。OCR 依赖随安装包内置，开箱即用。
         """
         from ocr import ReviewDialog, match_groups, parse_lines, recognizer_available
         from ocr.recognizer import OcrUnavailable, recognize
@@ -617,10 +617,11 @@ class ProfileDialog(QDialog):
         if not recognizer_available():
             QMessageBox.warning(
                 self, tr("OCR 不可用", "OCR unavailable", "OCR を利用できません"),
-                tr("未安装 OCR 依赖。请执行：pip install rapidocr onnxruntime（需要 Python 3.11+）。",
-                   "OCR dependencies are missing. Run: pip install rapidocr onnxruntime "
-                   "(Python 3.11+ required).",
-                   "OCR 依存関係がありません。pip install rapidocr onnxruntime（Python 3.11+ 必要）を実行してください。"))
+                tr("OCR 组件缺失。请重新安装程序；从源码运行请执行 pip install -r requirements.txt。",
+                   "OCR components are missing. Reinstall the app; when running from source, "
+                   "run pip install -r requirements.txt.",
+                   "OCR コンポーネントが見つかりません。アプリを再インストールしてください。"
+                   "ソースから実行する場合は pip install -r requirements.txt を実行してください。"))
             return
         path, _ = QFileDialog.getOpenFileName(
             self, tr("选择分组照片", "Choose a group photo", "グループ表の写真を選択"),

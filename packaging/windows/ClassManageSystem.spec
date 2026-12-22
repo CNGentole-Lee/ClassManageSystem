@@ -85,12 +85,26 @@ def require_native() -> list:
     return pairs
 
 
+# OCR 智能分组为内置功能：RapidOCR 模型 + onnxruntime 原生推理库通过动态导入加载，
+# PyInstaller 静态分析看不到，必须 collect_all 显式收集 datas/binaries/hiddenimports。
+from PyInstaller.utils.hooks import collect_all as _collect_all
+_OCR_DATAS, _OCR_BINS, _OCR_HIDDEN = [], [], []
+for _pkg in ("rapidocr", "onnxruntime"):
+    try:
+        _d, _b, _h = _collect_all(_pkg)
+    except Exception as _exc:
+        raise SystemExit(
+            f"[x] OCR dependency {_pkg} is missing: {_exc}\n"
+            "    Install requirements first: pip install -r requirements.txt")
+    _OCR_DATAS += _d; _OCR_BINS += _b; _OCR_HIDDEN += _h
+
+
 a = Analysis(
     [os.path.join(ROOT, "main.py")],
     pathex=[ROOT],
     # 原生模块：rules + crypto + chain. Destination "native" keeps the layout
     # the Python bridge expects (_MEIPASS/native/cmd_native.exe).
-    binaries=require_native(),
+    binaries=require_native() + _OCR_BINS,
     # 程序运行时不读取包内资源：名单文件由老师自己选；配置/日志写在 EXE 旁边，
     # 只读目录则回退到 %APPDATA%\ClassTerminal2411。
     # 随包资源：LICENSE（Apache-2.0 全文）、NOTICE、第三方声明。
@@ -122,7 +136,7 @@ a = Analysis(
         (os.path.join(ROOT, "native", "LICENSE"), "native"),
         # 一键还原用的原始副本（经 gzip 压缩）
         (os.path.join(ROOT, "namepicker", "native_backup"), "native"),
-    ],
+    ] + _OCR_DATAS,
     # 拆包后 43 个模块在 data/core/infra/ui 四个顶层包里，而源码统一写
     # `from namepicker.xxx import`；namepicker/__init__.py 的 sys.modules 别名是
     # 运行期动态构造的，PyInstaller 静态分析看不到，必须显式列进 hiddenimports，
@@ -172,7 +186,7 @@ a = Analysis(
         "ui.widgets",
         "ui.win_window",
         "ui.wipe_dialog",
-    ],
+    ] + _OCR_HIDDEN,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

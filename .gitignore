@@ -317,7 +317,6 @@ build-info.txt
 /*.txt
 !/names.txt
 !/requirements.txt
-!/requirements-ocr.txt
 
 # 广告素材与生成脚本：本地保留，不入库
 marketing/
