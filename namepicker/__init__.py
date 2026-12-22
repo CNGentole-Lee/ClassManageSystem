@@ -40,16 +40,29 @@ from __future__ import annotations
 import sys
 from importlib import import_module
 
-#: 旧模块名 -> 新分层包。新增分层时在这里登记即可。
-_MODULE_LAYER: dict[str, str] = {}
-
-for _layer in ("data", "core", "infra", "ui"):
-    try:
-        _pkg = import_module(_layer)
-    except ImportError:
-        continue                      # 分层尚未就绪时不要连带打断旧路径
-    for _module in getattr(_pkg, "__all__", ()):
-        _MODULE_LAYER[_module] = _layer
+#: 旧模块名 -> 新分层包，**静态写死**。
+# 不要在运行时 import 分层包再读 __all__ —— PyInstaller 冻结后 sys.path 里没有
+# 仓库根目录，import_module("data") 会失败，导致整张映射表为空、打包 app 启动即崩
+# （2026-12-22 V5.1.0 冒烟测试真实踩到）。
+# 新增/移动模块时同步改这里与各层 __init__.py 的 __all__。
+_MODULE_LAYER: dict[str, str] = {
+    # data
+    "atomic": "data", "backup_store": "data", "config_store": "data", "crypto_utils": "data",
+    "guard": "data", "integrity": "data", "ledger": "data", "log_store": "data",
+    "native_bridge": "data", "native_manifest": "data", "sntp": "data", "stats_store": "data",
+    # core
+    "export_import": "core", "history_model": "core", "ja_mode": "core", "name_engine": "core",
+    "name_sources": "core", "profile_lang": "core", "profiles": "core", "wipe_service": "core",
+    # infra
+    "crash_log": "infra", "i18n": "infra", "paths": "infra", "restart": "infra",
+    "single_instance": "infra", "startup_log": "infra", "updater": "infra",
+    # ui
+    "about_dialog": "ui", "anim": "ui", "dialogs": "ui", "draw_popup": "ui",
+    "floating_ball": "ui", "genie": "ui", "glyph_cache": "ui", "ja_name": "ui",
+    "legacy_dialog": "ui", "macos_window": "ui", "main_window": "ui", "points_window": "ui",
+    "profile_dialog": "ui", "theme": "ui", "widgets": "ui", "win_window": "ui",
+    "wipe_dialog": "ui",
+}
 
 # 依赖拓扑顺序：越靠前越底层。同层内也按依赖编排，避免循环导入。
 # 叶子（无本项目依赖）→ 基础 → 数据 → 核心 → 界面。
