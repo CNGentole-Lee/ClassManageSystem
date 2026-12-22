@@ -115,9 +115,27 @@ jobs:
           [ "$arch" = "arm64" ] || {
             echo "::error::this job needs an arm64 runner; got $arch"; exit 1; }
 
+      # 云端 macos-15 runner 用 setup-python 装 3.12。
+      # 本地 self-hosted runner 上 setup-python 会把 macOS 的 toolcache 硬编码到
+      # /Users/runner/hostedtoolcache（普通用户无权创建），所以本地改用 runner 自己的
+      # toolcache（$RUNNER_TOOL_CACHE/Python/3.12.x/arm64，由 ./config.sh 所在目录的 _work 提供）。
       - uses: actions/setup-python@v5
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.runner == 'local') }}
         with:
           python-version: "3.12"
+
+      - name: Use local Python 3.12 toolcache (self-hosted runner)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.runner == 'local' }}
+        run: |
+          set -euo pipefail
+          root="${RUNNER_TOOL_CACHE:-$HOME/actions-runner/_work/_tool}/Python"
+          cand=$(ls -d "$root"/3.12.*/arm64 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -z "$cand" ] || [ ! -x "$cand/bin/python" ]; then
+            echo "::error::no Python 3.12 toolcache under $root (expected $root/3.12.x/arm64/bin/python)"
+            exit 1
+          fi
+          echo "$cand/bin" >> "$GITHUB_PATH"
+          echo "using $cand/bin/python"; "$cand/bin/python" --version
 
       - name: Install dependencies
         run: |
