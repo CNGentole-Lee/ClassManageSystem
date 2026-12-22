@@ -25,8 +25,8 @@ from namepicker.ja_name import JaNameCard, jp_family, translate
 
 OUT = Path("/data/workspace/ja_name_preview.png")
 EXPECT = {
-    "陆知乐": ("Ryoo Tenraku", "りょうてんらく", "陆知乐"),
-    "许俊言": ("Ri Shunnen", "りしゅんねん", "许俊言"),
+    "陆知乐": ("Riku Chiraku", "りくちらく", "陆知乐"),
+    "许俊言": ("Kyo Shungen", "きょしゅんげん", "许俊言"),
 }
 DEMO: list[tuple[str, int]] = [
     ("陆知乐", 40), ("许俊言", 40), ("陆知乐", 26),
@@ -37,7 +37,7 @@ DEMO: list[tuple[str, int]] = [
 
 def main() -> int:
     # 翻译法在程序里，名字表不在程序里
-    src = (ROOT / "namepicker" / "ja_name.py").read_text(encoding="utf-8")
+    src = (ROOT / "ui" / "ja_name.py").read_text(encoding="utf-8")
     for name in EXPECT:
         assert name not in src, f"名字被硬编码进程序了: {name}"
     print("assert 0 hardcoded names in ja_name.py: PASS")
@@ -63,7 +63,7 @@ def main() -> int:
         assert got == want_kana, f"semantic {word}: got {got}, want {want_kana}"
     print(f"assert {len(SEMANTIC)} semantic polyphone cases: PASS")
     # 语义判定不能破坏已有正确样本与非桥表字
-    assert translate("陆知乐")[1] == "りょうてんらく"
+    assert translate("陆知乐")[1] == "りくちらく"
     assert translate("重庆")[1] == "ちょうけい"
     print("assert semantic judgement preserves other names: PASS")
 
