@@ -21,6 +21,7 @@ def match_groups_fused(pages: list[list[list[GroupLine]]], names: list[str]) -> 
             numbered = parse_numbered_groups(lines)
             if not numbered:
                 continue
+            # match_groups 把传入列表从 1 顺序编号，需映回跨页全局圈号（①-⑥）。
             keys = sorted(numbered)
             remap = {i + 1: k for i, k in enumerate(keys)}
             r = match_groups([numbered[k] for k in keys], names)
@@ -32,20 +33,24 @@ def match_groups_fused(pages: list[list[list[GroupLine]]], names: list[str]) -> 
     if len(results) == 1:
         return results[0]
 
-    # 以最常见的组号集合为主干（圈号已统一，这里过滤偶发漏检的孤立组）
-    shape = Counter(tuple(sorted(r.expected or r.groups)) for r in results).most_common(1)[0][0]
+    # 跨页的组号本就不同，主干取「在至少 2 个 pass 出现的组号」的并集；
+    # 只出现在单个 pass 的孤立组（圈号误读）由票数阈值自然滤掉。
+    support: Counter[int] = Counter()
+    for r in results:
+        support.update(set(r.expected) | set(r.groups))
+    valid = {gi for gi, cnt in support.items() if cnt >= 2} or set(support)
     votes: Counter[tuple[int, int]] = Counter()
     exp_votes: dict[int, Counter] = defaultdict(Counter)
     raw_lines: list[str] = []
     for r in results:
         raw_lines.extend(r.raw_lines)
-        valid = set(shape) or set(r.groups)
         for gi, idxs in r.groups.items():
             if gi in valid:
                 for idx in idxs:
                     votes[(gi, idx)] += 1
         for gi, cnt in r.expected.items():
-            exp_votes[gi][cnt] += 1
+            if gi in valid:
+                exp_votes[gi][cnt] += 1
     expected = {gi: c.most_common(1)[0][0] for gi, c in exp_votes.items()}
 
     out = GroupedResult(raw_lines=raw_lines, expected=dict(expected))

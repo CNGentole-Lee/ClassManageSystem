@@ -65,6 +65,23 @@ def main() -> int:
     adopted = {names[i] for idxs in noisy.groups.values() for i in idxs}
     check("unknown names never adopted", "完全无关的人名" not in adopted)
 
+    print("\n--- 4. 跨页圈号保持全局，主干取并集 ---")
+    pg1 = page((100, "①组长：合成甲一（2人）"), (160, "组员：合成甲二"),
+               (300, "②组长：合成乙一（2人）"), (360, "组员：合成乙二"))
+    pg1_b = page((100, "①组长：合成甲一（2人）"), (160, "组员：合成甲二"),
+                 (300, "②组长：合成乙方（2人）"), (360, "组员：合成乙二"))
+    pg2 = page((100, "③组长：合成丙一（3人）"), (160, "组员：合成丙二"),
+               (220, "合成甲一"))
+    pg2_b = page((100, "③组长：合成丙一（3人）"), (160, "组员：合成丙二"),
+                 (220, "合成甲一"))
+    multi = match_groups_fused([[pg1, pg2], [pg1_b, pg2_b]], names)
+    check("pages keep distinct global group numbers", sorted(multi.groups) == [1, 2, 3],
+          str(sorted(multi.groups)))
+    check("expected sizes union across pages", multi.expected == {1: 2, 2: 2, 3: 3},
+          str(multi.expected))
+    check("no cross-page vote collapse", sum(len(v) for v in multi.groups.values()) >= 5,
+          str(multi.groups))
+
     print("\n" + "=" * 60)
     if failures:
         print(f"{len(failures)} FAILED: {failures}")
