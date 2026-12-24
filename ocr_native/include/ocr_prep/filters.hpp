@@ -19,4 +19,8 @@ Image adaptive_binarize(const Image& src, int width, int height, int radius = 24
 /// 双线性 2x 放大：手写小字放大后识别更稳。
 Image upscale2x(const Image& src, int width, int height);
 
+/// 粘连宽连通域的投影谷值过切分：只在明显超过常见字宽的墨块中补一道细缝，
+/// 给下游检测/识别器提供候选切分点，不猜测具体字符。
+Image split_wide_blobs(const Image& src, int width, int height);
+
 }  // namespace ocr_prep

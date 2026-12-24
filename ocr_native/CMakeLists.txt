@@ -13,6 +13,7 @@ add_library(ocr_prep_lib STATIC
     src/image.cpp
     src/integral.cpp
     src/filters.cpp
+    src/geometry.cpp
     src/pipeline.cpp
 )
 target_include_directories(ocr_prep_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

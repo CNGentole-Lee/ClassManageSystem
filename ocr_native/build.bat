@@ -3,7 +3,7 @@ REM 编译 ocr_prep 并运行 C++ 单元测试（Windows，优先 MSVC，回退 
 setlocal
 cd /d "%~dp0"
 if not exist bin mkdir bin
-set SRCS=src\image.cpp src\integral.cpp src\filters.cpp src\pipeline.cpp
+set SRCS=src\image.cpp src\integral.cpp src\filters.cpp src\geometry.cpp src\pipeline.cpp
 where cl >nul 2>nul
 if %errorlevel%==0 (
     cl /nologo /std:c++17 /O2 /EHsc /Iinclude /Febin\ocr_prep.exe %SRCS% src\main.cpp

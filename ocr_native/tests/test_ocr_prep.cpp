@@ -3,6 +3,7 @@
 // 纯标准库单元测试：不依赖 gtest，可直接编译运行。
 
 #include "ocr_prep/filters.hpp"
+#include "ocr_prep/geometry.hpp"
 #include "ocr_prep/image.hpp"
 #include "ocr_prep/integral.hpp"
 #include "ocr_prep/pipeline.hpp"
@@ -71,10 +72,60 @@ int main() {
     check(up.size() == static_cast<size_t>(8 * 6), "upscale2x doubles dimensions");
     check(up[0] == 0 && up[6 * 8 - 1] == 170, "upscale2x preserves corners");
 
-    // 6. 管线输出三份 pass
+    // 6. 倾角估计与扶正：合成带文字行的图，旋转后估计并还原
+    const int gw = 120, gh = 80;
+    Image lines(static_cast<size_t>(gw) * gh, 255);
+    for (int y : {15, 40, 65}) {
+        for (int x = 10; x < 110; ++x) {
+            lines[static_cast<size_t>(y) * gw + x] = 0;
+            lines[static_cast<size_t>(y + 1) * gw + x] = 0;
+        }
+    }
+    check(std::abs(estimate_skew(lines, gw, gh)) < 0.6, "straight lines give ~0 skew");
+    const Image tilted = rotate(lines, gw, gh, 4.0);
+    const double est = estimate_skew(tilted, gw, gh);
+    check(std::abs(est - 4.0) < 1.1, "estimate_skew recovers +4 deg tilt");
+    const Image fixed = deskew(tilted, gw, gh);
+    double ink_rows = 0.0;
+    for (int y = 0; y < gh; ++y) {
+        int ink = 0;
+        for (int x = 0; x < gw; ++x) {
+            if (fixed[static_cast<size_t>(y) * gw + x] < 160) ++ink;
+        }
+        ink_rows += static_cast<double>(ink) * ink;
+    }
+    check(ink_rows > 0, "deskewed image keeps dark strokes");
+
+    // 7. 宽粘连墨块的投影谷值过切分
+    const int sw2 = 120, sh2 = 60;
+    Image stuck(static_cast<size_t>(sw2) * sh2, 255);
+    // 8 个常见尺寸字块用于估计中位字宽/字高
+    for (int i = 0; i < 8; ++i) {
+        const int bx = 4 + (i % 4) * 14, by = 40 + (i / 4) * 14;
+        for (int y = by; y < by + 10; ++y)
+            for (int x = bx; x < bx + 10; ++x)
+                stuck[static_cast<size_t>(y) * sw2 + x] = 0;
+    }
+    // 两个粗块由细桥相连，形成一个宽连通域，中点列为投影谷
+    for (int y = 10; y < 26; ++y) {
+        for (int x = 10; x < 70; ++x) stuck[static_cast<size_t>(y) * sw2 + x] = 0;
+        for (int x = 74; x < 110; ++x) stuck[static_cast<size_t>(y) * sw2 + x] = 0;
+    }
+    for (int y = 16; y <= 18; ++y)
+        for (int x = 70; x <= 74; ++x)
+            stuck[static_cast<size_t>(y) * sw2 + x] = 0;
+    const Image split = split_wide_blobs(stuck, sw2, sh2);
+    int gap_ink = 0;
+    for (int y = 10; y < 26; ++y) {
+        for (int x = 70; x <= 73; ++x) gap_ink += split[static_cast<size_t>(y) * sw2 + x] < 160 ? 1 : 0;
+    }
+    check(gap_ink <= 3, "split_wide_blobs opens a valley between stuck blobs");
+
+    // 8. 管线输出四份 pass（含扶正 pass；过切分为可选算子，不默认启用）
     auto passes = build_passes(img, 4, 3);
-    check(passes.size() == 3, "build_passes produces three passes");
-    check(passes[0].name == "pass0" && passes[1].name == "pass1" && passes[2].name == "pass2",
+    check(passes.size() == 4, "build_passes produces four passes");
+    check(passes[0].name == "pass0" && passes[1].name == "pass1"
+          && passes[2].name == "pass2" && passes[3].name == "pass3",
           "pass names stable");
     bool sizes_ok = true;
     for (const auto& p : passes) {

@@ -84,12 +84,52 @@ class GroupedResult:
     raw_lines: list[str] = field(default_factory=list)
     #: 手写表格里「(6人)」标注的每组人数，用于公示时提示老师哪组还缺人
     expected: dict[int, int] = field(default_factory=dict)
+    #: 跨组得票打平、主动放弃自动归组的人名（交公示人工确认，禁止 CTC 补救抢组）
+    ambiguous: list[str] = field(default_factory=list)
 
     def group_of(self, index: int) -> int:
         for g, members in self.groups.items():
             if index in members:
                 return g
         return 0
+
+
+def _head_circled(text: str) -> tuple[bool, int | None]:
+    """判断一行是不是组头，并返回圈号对应的组号（无圈号为 None）。"""
+    circled = re.match(r"^\s*([①-⑳])", text)
+    head = (bool(circled)
+            or bool(_MARK_RE.match(text))
+            or bool(re.search(r"[（(]\s*组[长水米光炎衣为兄元木人关]\s*[）)]", text)))
+    return head, ((_CIRCLED.index(circled.group(1)) + 1) if circled else None)
+
+
+def group_bands(lines: list[GroupLine]) -> dict[int, tuple[float, float]]:
+    """给出每个组在本页的 y 区间 `[head_y, next_head_y)`，供图像级补救定位。"""
+    rows = sorted(lines, key=lambda ln: (round(ln.y / 24), ln.x))
+    heads: list[tuple[float, int | None, bool]] = []
+    seen: set[int] = set()
+    for ln in rows:
+        text = (ln.text or "").strip()
+        if not text or re.match(r"^(Meme|Date|Mo\s|Tu\s|We\s|Th\s|Fr\s|Sa\s|Su)", text, re.I):
+            continue
+        if "小组" in text and len(text) <= 8:
+            continue
+        head, circled = _head_circled(text)
+        if head:
+            gi = circled if (circled is not None and circled not in seen) else None
+            heads.append((ln.y, gi, head))
+            if gi is not None:
+                seen.add(gi)
+    bands: dict[int, tuple[float, float]] = {}
+    for i, (y, gi, _h) in enumerate(heads):
+        lo = y - 30.0
+        # 相邻组头之间的边界落在中点偏移处，避免区间重叠导致图像证据串组
+        nxt = heads[i + 1][0] - 30.0 if i + 1 < len(heads) else float("inf")
+        key = gi if gi is not None else (max(bands, default=0) + 1)
+        if key in bands:
+            key = max(bands, default=0) + 1
+        bands[key] = (lo, nxt)
+    return bands
 
 
 def parse_numbered_groups(lines: list[GroupLine]) -> dict[int, list[str]]:
@@ -112,12 +152,9 @@ def parse_numbered_groups(lines: list[GroupLine]) -> dict[int, list[str]]:
             continue
         # 圈号（①-⑳）出现在行首一律是组头，不管后面跟"组长"还是直接跟名字
         # （样图里「⑤陶文.（组水）」的"组长"就被 OCR 误成"组水"）。
-        circled = re.match(r"^\s*([①-⑳])", text)
-        head = (bool(circled)
-                or bool(_MARK_RE.match(text))
-                or bool(re.search(r"[（(]\s*组[长水米光炎衣为兄元木人关]\s*[）)]", text)))
+        head, circled = _head_circled(text)
         if head:
-            gi = (_CIRCLED.index(circled.group(1)) + 1) if circled else None
+            gi = circled
             if gi is None or gi in groups:
                 gi = max(groups, default=0) + 1
             groups[gi] = [text]

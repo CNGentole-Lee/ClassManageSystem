@@ -53,10 +53,24 @@ def match_groups_fused(pages: list[list[list[GroupLine]]], names: list[str]) -> 
                 exp_votes[gi][cnt] += 1
     expected = {gi: c.most_common(1)[0][0] for gi, c in exp_votes.items()}
 
-    out = GroupedResult(raw_lines=raw_lines, expected=dict(expected))
+    # 组归属歧义保护：同一姓名若被多个组各投出 ≥2 票且票差 <2，
+    # 说明圈号误读或跨行错位，宁可留空进公示，也不赌一个组。
+    by_name: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for (gi, idx), v in votes.items():
+        if v >= 2:
+            by_name[idx].append((gi, v))
+    unambiguous: set[int] = set()
+    for idx, items in by_name.items():
+        items.sort(key=lambda it: (-it[1], it[0]))
+        if len(items) == 1 or items[0][1] - items[1][1] >= 2:
+            unambiguous.add(idx)
+
+    out = GroupedResult(raw_lines=raw_lines, expected=dict(expected),
+                        ambiguous=[names[i] for i in by_name if i not in unambiguous
+                                   and 0 <= i < len(names)])
     used: set[int] = set()
-    # 至少 2 票才采纳：只在一份增强图里碰巧撞上的名字大多是一次性误识别
-    order = sorted(((k, v) for k, v in votes.items() if v >= 2),
+    # 至少 2 票且组归属明确才采纳：只在一份增强图里碰巧撞上的名字大多是一次性误识别
+    order = sorted(((k, v) for k, v in votes.items() if v >= 2 and k[1] in unambiguous),
                    key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))
     for (gi, idx), _v in order:
         if idx in used:
@@ -70,4 +84,34 @@ def match_groups_fused(pages: list[list[list[GroupLine]]], names: list[str]) -> 
         out.groups[gi].sort()
     adopted = used
     out.unmatched = [name for idx, name in enumerate(names) if idx not in adopted]
+    return out
+
+
+def match_groups_fused_ex(pages, names, ctc_hits=None) -> GroupedResult:
+    """在投票融合之后，用名单约束 CTC 证据补救未匹配的人（不改已匹配归属）。
+
+    ctc_hits 由 `recognizer.recognize_pages_ex(paths, names)` 提供；为空时
+    行为与 match_groups_fused 完全一致，便于独立开关与回归。
+    """
+    out = match_groups_fused(pages, names)
+    if not ctc_hits or not out.unmatched:
+        return out
+    from .ctc_lexicon import disambiguate_with_ctc, rescue_unmatched
+
+    name_to_idx = {n: i for i, n in enumerate(names)}
+    ambiguous = set(out.ambiguous)
+    unmatched = [name_to_idx[n] for n in out.unmatched
+                 if n in name_to_idx and n not in ambiguous]
+    extra = rescue_unmatched(ctc_hits, unmatched, out.expected, out.groups, names)
+    ambiguous_idx = [name_to_idx[n] for n in out.ambiguous if n in name_to_idx]
+    extra.update(disambiguate_with_ctc(ctc_hits, ambiguous_idx, out.expected,
+                                       out.groups, names))
+    if not extra:
+        return out
+    for idx, gi in extra.items():
+        out.groups.setdefault(gi, []).append(idx)
+    for gi in out.groups:
+        out.groups[gi].sort()
+    adopted = {i for idxs in out.groups.values() for i in idxs}
+    out.unmatched = [n for i, n in enumerate(names) if i not in adopted]
     return out

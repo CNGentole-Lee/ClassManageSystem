@@ -70,17 +70,31 @@ def main() -> int:
                (300, "②组长：合成乙一（2人）"), (360, "组员：合成乙二"))
     pg1_b = page((100, "①组长：合成甲一（2人）"), (160, "组员：合成甲二"),
                  (300, "②组长：合成乙方（2人）"), (360, "组员：合成乙二"))
-    pg2 = page((100, "③组长：合成丙一（3人）"), (160, "组员：合成丙二"),
-               (220, "合成甲一"))
-    pg2_b = page((100, "③组长：合成丙一（3人）"), (160, "组员：合成丙二"),
-                 (220, "合成甲一"))
-    multi = match_groups_fused([[pg1, pg2], [pg1_b, pg2_b]], names)
+    pg2 = page((100, "③组长：丁一鸣（3人）"), (160, "组员：丁二鸣"),
+               (220, "丁三鸣"))
+    pg2_b = page((100, "③组长：丁一鸣（3人）"), (160, "组员：丁二鸣"),
+                 (220, "丁三鸣"))
+    names7 = ["合成甲一", "合成甲二", "合成乙一", "合成乙二",
+              "丁一鸣", "丁二鸣", "丁三鸣"]
+    multi = match_groups_fused([[pg1, pg2], [pg1_b, pg2_b]], names7)
     check("pages keep distinct global group numbers", sorted(multi.groups) == [1, 2, 3],
           str(sorted(multi.groups)))
     check("expected sizes union across pages", multi.expected == {1: 2, 2: 2, 3: 3},
           str(multi.expected))
-    check("no cross-page vote collapse", sum(len(v) for v in multi.groups.values()) >= 5,
+    check("no cross-page vote collapse", sum(len(v) for v in multi.groups.values()) >= 6,
           str(multi.groups))
+    check("all nine names matched across pages", len(multi.unmatched) == 0,
+          str(multi.unmatched))
+
+    print("\n--- 5. 跨组票数打平时不赌一个组 ---")
+    tied = match_groups_fused([
+        [page((100, "①组长：合成甲一"), (200, "②组长：合成乙一"))],
+        [page((100, "①组长：合成甲一"), (200, "②组长：合成乙一"))],
+        [page((100, "①组长：合成乙一"), (200, "②组长：合成甲一"))],
+        [page((100, "①组长：合成乙一"), (200, "②组长：合成甲一"))],
+    ], names)
+    check("ambiguous group vote left unmatched", "合成乙一" in tied.unmatched,
+          str(tied.groups))
 
     print("\n" + "=" * 60)
     if failures:

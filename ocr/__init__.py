@@ -17,14 +17,15 @@
 
 from __future__ import annotations
 
-from .fusion import match_groups_fused
+from .fusion import match_groups_fused, match_groups_fused_ex
 from .grouping import GroupedResult, GroupLine, match_groups, parse_lines
-from .recognizer import recognize, recognize_many, recognize_pages
+from .recognizer import recognize, recognize_many, recognize_pages, recognize_pages_ex
 from .review_dialog import ReviewDialog
 
 __all__ = [
-    "GroupedResult", "GroupLine", "match_groups", "match_groups_fused", "parse_lines",
-    "recognize", "recognize_many", "recognize_pages", "ReviewDialog",
+    "GroupedResult", "GroupLine", "match_groups", "match_groups_fused",
+    "match_groups_fused_ex", "parse_lines",
+    "recognize", "recognize_many", "recognize_pages", "recognize_pages_ex", "ReviewDialog",
 ]
 
 #: OCR 引擎随安装包自带；这里仅做健康检查（依赖损坏/精简环境时返回 False）。

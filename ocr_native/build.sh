@@ -7,11 +7,13 @@ CXX="${CXX:-c++}"
 flags=(-std=c++17 -O2 -Wall -Wextra -I"$root/include")
 "$CXX" "${flags[@]}" \
     "$root/src/image.cpp" "$root/src/integral.cpp" \
-    "$root/src/filters.cpp" "$root/src/pipeline.cpp" "$root/src/main.cpp" \
+    "$root/src/filters.cpp" "$root/src/geometry.cpp" \
+    "$root/src/pipeline.cpp" "$root/src/main.cpp" \
     -o "$root/bin/ocr_prep"
 echo "built: $root/bin/ocr_prep"
 "$CXX" "${flags[@]}" \
     "$root/src/image.cpp" "$root/src/integral.cpp" \
-    "$root/src/filters.cpp" "$root/src/pipeline.cpp" "$root/tests/test_ocr_prep.cpp" \
+    "$root/src/filters.cpp" "$root/src/geometry.cpp" \
+    "$root/src/pipeline.cpp" "$root/tests/test_ocr_prep.cpp" \
     -o "$root/bin/ocr_prep_test"
 "$root/bin/ocr_prep_test"
