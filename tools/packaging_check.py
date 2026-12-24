@@ -102,6 +102,10 @@ def main() -> int:
           and "\n  schedule:" not in mac_ci)
     check("macOS build self-checks the ad-hoc bundle signature",
           "codesign --verify --deep --strict" in mac_ci)
+    check("macOS DMG uses the drag-to-Applications background builder",
+          "build_dmg.sh" in build_cmd
+          and "dmgbuild" in mac_ci
+          and os.path.isfile(os.path.join(_ROOT, "packaging", "macos", "make_dmg_background.py")))
 
     # ---- specs ------------------------------------------------------
     for label, spec, exe in (

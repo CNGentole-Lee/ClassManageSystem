@@ -116,10 +116,13 @@ VER
 DMG="dist/ClassManageSystem-${VERSION}.dmg"
 ZIP="dist/ClassManageSystem-${VERSION}-macos.zip"
 rm -f "$DMG" "$ZIP"
-# DMG 是首选安装包形态。某些受限环境（沙箱/无权限创建磁盘映像）会失败，
-# 此时退回 zip（ditto 会保留符号链接与扩展属性，解压后仍是可运行的 .app）。
-if hdiutil create -volname "ClassManageSystem" -srcfolder "$APP" \
+# DMG 是首选安装包形态：带「拖动到应用程序」背景（需 dmgbuild + Pillow）。
+# 缺少 dmgbuild 时退回普通 DMG；再失败则退回 zip（ditto 保留符号链接与扩展属性）。
+if bash "$ROOT/packaging/macos/build_dmg.sh" "$APP" "$DMG" >/dev/null 2>&1; then
+  echo "  DMG:  $ROOT/$DMG（带拖拽安装背景）"
+elif hdiutil create -volname "ClassManageSystem" -srcfolder "$APP" \
         -ov -format UDZO "$DMG" >/dev/null 2>&1; then
+  echo "  [!] 未生成拖拽背景（缺少 dmgbuild），退回普通 DMG"
   echo "  DMG:  $ROOT/$DMG"
 else
   echo "  [!] 无法创建 DMG（可能是权限限制），改用 zip"
