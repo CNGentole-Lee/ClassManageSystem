@@ -140,8 +140,10 @@ following third-party components, each retaining its own license and copyright.
 ### ocr_native / ocr_prep（本项目自有代码）
 
 - 许可证 / License: **Apache-2.0**（与本项目主许可证一致）
-- 说明：`ocr_native/src/ocr_prep.cpp` 是本项目自研的 C++17 图像前端，纯标准库实现，
-  去横线、局部对比度增强、自适应二值化与多 pass 输出；源码开源，随包仅发布编译产物。
+- 说明：`ocr_native/` 是本项目自研的 C++17 图像前端，纯标准库实现，按
+  `image`（PGM 读写）/ `integral`（积分图）/ `filters`（去横线、局部对比度、自适应二值化、
+  2× 放大）/ `pipeline`（多 pass 编排）/ `main`（CLI）分层，附 C++ 单元测试；
+  源码开源，随包仅发布编译产物。
 
 ---
 

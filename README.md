@@ -821,7 +821,9 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   ├── fusion.py                   # 多 pass 按圈号对齐 + 名单约束投票
 │   └── review_dialog.py            # 公示弹窗（不自动关，显示每组人数缺口）
 ├── ocr_native/                     # Apache-2.0 开源 C++17 图像前端（纯标准库）
-│   ├── src/ocr_prep.cpp            # 去横线 / 局部对比度 / 自适应二值化 / 2× 放大
+│   ├── include/ocr_prep/           # image / integral / filters / pipeline 头文件
+│   ├── src/                        # 分层实现 + main.cpp（仅 CLI 解析）
+│   ├── tests/test_ocr_prep.cpp     # C++ 侧单元测试（build.sh / ctest 自动运行）
 │   ├── CMakeLists.txt / build.sh / build.bat
 │   └── bin/                        # 构建产物（CI 现场生成，不入库）
 ├── namepicker/                     # 兼容外观：只保留 __init__.py 把旧路径映射到新包
@@ -2074,7 +2076,9 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   ├── fusion.py                   # circled-number alignment + multi-pass voting
 │   └── review_dialog.py            # review dialog (never auto-closes, shows headcount gap)
 ├── ocr_native/                     # Apache-2.0 open-source C++17 image front end
-│   ├── src/ocr_prep.cpp            # de-rule / local contrast / adaptive binarise / 2x
+│   ├── include/ocr_prep/           # image / integral / filters / pipeline headers
+│   ├── src/                        # layered implementation + CLI-only main.cpp
+│   ├── tests/test_ocr_prep.cpp     # C++ unit tests (run by build.sh / ctest)
 │   ├── CMakeLists.txt / build.sh / build.bat
 │   └── bin/                        # build output (generated in CI, not committed)
 ├── namepicker/                     # compatibility shim: old paths mapped to the new packages

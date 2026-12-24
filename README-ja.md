@@ -573,7 +573,9 @@ bash packaging/macos/build.command
 │   ├── fusion.py                    # 丸番号で揃えて複数パス投票
 │   └── review_dialog.py             # 確認画面（自動で閉じません、各組の人数不足も表示）
 ├── ocr_native/                      # Apache-2.0 オープンソース C++17 画像前処理（標準ライブラリのみ）
-│   ├── src/ocr_prep.cpp             # 罫線除去／局所コントラスト／適応二値化／2 倍拡大
+│   ├── include/ocr_prep/            # image / integral / filters / pipeline ヘッダ
+│   ├── src/                         # 層別実装と CLI 専用 main.cpp
+│   ├── tests/test_ocr_prep.cpp      # C++ 単体テスト（build.sh / ctest で実行）
 │   └── CMakeLists.txt / build.sh / build.bat
 ├── namepicker/                      # 互換シェル（旧 import パスを新パッケージへ変換）
 ├── tools/                           # テスト・データ取得・スクリーンショット用スクリプト

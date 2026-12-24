@@ -9,9 +9,24 @@ foreach(_cfg RELEASE DEBUG RELWITHDEBINFO MINSIZEREL)
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${_cfg} "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 endforeach()
 
-add_executable(ocr_prep src/ocr_prep.cpp)
+add_library(ocr_prep_lib STATIC
+    src/image.cpp
+    src/integral.cpp
+    src/filters.cpp
+    src/pipeline.cpp
+)
+target_include_directories(ocr_prep_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+add_executable(ocr_prep src/main.cpp)
+target_link_libraries(ocr_prep PRIVATE ocr_prep_lib)
+
+enable_testing()
+add_executable(ocr_prep_test tests/test_ocr_prep.cpp)
+target_link_libraries(ocr_prep_test PRIVATE ocr_prep_lib)
+add_test(NAME ocr_prep_test COMMAND ocr_prep_test)
+
 if(MSVC)
-    target_compile_options(ocr_prep PRIVATE /O2 /W3)
+    target_compile_options(ocr_prep_lib PRIVATE /O2 /W3)
 else()
-    target_compile_options(ocr_prep PRIVATE -O2 -Wall -Wextra)
+    target_compile_options(ocr_prep_lib PRIVATE -O2 -Wall -Wextra)
 endif()
