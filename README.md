@@ -17,7 +17,7 @@
 <p align="center">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%2011%2B-blue">
   <img alt="python" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
-  <img alt="version" src="https://img.shields.io/badge/version-5.1.0-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-5.2.0-blue">
   <img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue">
   <img alt="PySide6" src="https://img.shields.io/badge/PySide6-LGPLv3-orange">
 </p>
@@ -250,12 +250,23 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ### 下载可运行版本
 
-当前版本 **5.1.0**（`ui/about_dialog.py` 的 `VERSION = "5.1.0"`）。
+当前版本 **5.2.0**（`ui/about_dialog.py` 的 `VERSION = "5.2.0"`）。
 
 在 **GitHub Releases** 下载（若尚未发布，见 [打包](#打包) 自行构建）。
 
 > **版本号规则**：`X.Y.Z` —— 小修 `Z+1`；中等更新 `Y+1, Z=0`；大更新 `X+1, Y=Z=0`。
 > 发版用 `V{版本号}` 当 tag；改版本时三语 README、`VERSION`、截图与发布说明要同步。
+
+> **5.2.0 更新要点**：
+> ① **OCR 识别分组增强**：支持多图合并；新增随包 C++17 图像前端（去横线 / 对比度 / 二值化 /
+> 2× 放大 / 投影倾角扶正）与多 pass 投票；新增**名单约束 CTC 解码**（不换模型）补救漏认姓名，
+> 跨组歧义宁可留空交公示、仅在唯一强证据时自动定组；公示标出每组人数缺口。
+> ② **名单持久化 `names.ini`**：一次导入 `.txt/.csv/.xlsx/.xls` 并按标签保存多份快照，
+> 原文件移动/删除不再丢名单或静默变成 1~99；仍支持按数字范围生成。
+> ③ **修复**：预设从大名单切到小名单再切回不再截断名单/清空分组；OCR 跨页圈号保持全局；
+> 打包补齐 RapidOCR / openpyxl / xlrd 与分层模块，开机即用。
+> ④ **维护**：OCR 前端拆为 `image/integral/filters/geometry/pipeline` 分层 + C++ 单测，
+> 全部逻辑有 Python 回归（当前 25 项）。
 
 ---
 
@@ -313,11 +324,20 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 预设窗口里改完点「保存」才写链，误点不会产生事件。
 - **学号模式**：预设里勾选「使用学号模式」并填人数，这个预设就用 1..N 的学号名单，
   切过去自动生效；不勾则沿用绑定的外部名单，其他分组逻辑不变。
-- **OCR 识别分组**（内置功能，5.1 新增，开箱即用）：预设窗口的「OCR 识别分组」按钮可**一次
+- **OCR 识别分组**（内置功能，5.1 起内置、5.2 增强，开箱即用）：预设窗口的「OCR 识别分组」按钮可**一次
   多选手写分组照片**，按页序合并组号，与当前名单一一对应：
   - **C++ 图像前端 + 多 pass 投票**：随包 Apache-2.0 二进制 `ocr_native/bin/ocr_prep`
-    （纯 C++17 标准库）做去横线、局部对比度增强、自适应二值化与 2× 放大；
-    每页生成多份增强图分别识别，按圈号对齐后按名单约束投票，纠正单次手写错字。
+    （纯 C++17 标准库）做去横线、局部对比度增强、自适应二值化、2× 放大与**投影倾角扶正**
+    （5.2 新增 `geometry.cpp`，多一份扶正 pass）；每页生成多份增强图分别识别，
+    按圈号对齐后按名单约束投票，纠正单次手写错字。
+  - **名单约束 CTC 解码（5.2 新增，不换模型）**：复用同包 PP-OCRv6 识别模型的原始输出，
+    对当前名单做字符级 CTC 对齐打分，仅在「有缺口的组」里补救贪心识别漏掉的人
+    （需跨 ≥2 pass 稳定高分且与次优姓名间隔足够），不重新训练、不联网。
+  - **跨组歧义不赌组（5.2 新增）**：同一姓名被两个组各投出 ≥2 票且票差不足时不再硬猜，
+    宁可留空进公示；此时若有唯一强 CTC 证据才自动定组。实测可纠正「近似名被读成同一人」
+    的错配，同时救回被读成乱码的组长。
+  - **名单切换不截断（5.2 修复）**：从大人数预设切到小人数预设再切回，名单与已分组不会
+    再被清零/变成未分组。
   - **名单约束 + 组长优先**：只在当前名单里找对应，先锁定每组组长再分配组员，
     近似名不会串到别的组；公示里还会标出每组「已匹配 / 手写标注人数」的缺口。
   - **公示不自动关**：识别后弹窗列出每组名单与未识别的人，**不会自动关闭**，
@@ -815,13 +835,14 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
 ├── ocr/                            # OCR 智能分组（依赖随包内置，独立包）
-│   ├── recognizer.py               # RapidOCR 封装（多图 × 多 pass，延迟加载）
+│   ├── recognizer.py               # RapidOCR 封装（多图 × 多 pass，延迟加载 + CTC 证据）
 │   ├── preprocess.py               # 调用 C++ 图像前端，生成多份增强图
-│   ├── grouping.py                 # 文本解析 + 名单约束匹配（组长优先）
-│   ├── fusion.py                   # 多 pass 按圈号对齐 + 名单约束投票
+│   ├── grouping.py                 # 文本解析 + 名单约束匹配 + 组区间
+│   ├── ctc_lexicon.py              # 名单约束 CTC 对齐得分、补救门控与平票消歧
+│   ├── fusion.py                   # 多 pass 按圈号对齐 + 名单约束投票（跨组歧义不猜）
 │   └── review_dialog.py            # 公示弹窗（不自动关，显示每组人数缺口）
 ├── ocr_native/                     # Apache-2.0 开源 C++17 图像前端（纯标准库）
-│   ├── include/ocr_prep/           # image / integral / filters / pipeline 头文件
+│   ├── include/ocr_prep/           # image / integral / filters / geometry / pipeline 头文件
 │   ├── src/                        # 分层实现 + main.cpp（仅 CLI 解析）
 │   ├── tests/test_ocr_prep.cpp     # C++ 侧单元测试（build.sh / ctest 自动运行）
 │   ├── CMakeLists.txt / build.sh / build.bat
@@ -1432,7 +1453,7 @@ a default list of the numbers 1–99 is generated.
 
 ### Download a ready-to-run build
 
-Current version: **5.1.0** (`VERSION = "5.1.0"` in `ui/about_dialog.py`).
+Current version: **5.2.0** (`VERSION = "5.2.0"` in `ui/about_dialog.py`).
 
 Grab it from **GitHub Releases** (if nothing is published yet, see
 [Packaging](#en-packaging) and build it yourself).
@@ -1441,6 +1462,22 @@ Grab it from **GitHub Releases** (if nothing is published yet, see
 > `Z` to 0; a major update bumps `X` and resets `Y` and `Z` to 0. Releases are
 > tagged `V{version}`; keep the three READMEs, `VERSION`, screenshots and release
 > notes in sync when bumping.
+
+> **What's new in 5.2.0**:
+> ① **OCR grouping upgrades**: multi-photo merging; a bundled C++17 image front end
+> (rule removal / contrast / adaptive binarisation / 2× upscale / projection deskew)
+> with multi-pass voting; **roster-constrained CTC decoding** (same model) to rescue
+> misses; ambiguous cross-group votes are left unmatched for review unless a unique
+> strong evidence settles them; the review shows each group's headcount gap.
+> ② **Persistent rosters in `names.ini`**: import `.txt/.csv/.xlsx/.xls` once under a
+> label (multiple snapshots), so moving/deleting the source no longer loses the roster
+> or silently falls back to 1–99; numeric ranges still work.
+> ③ **Fixes**: switching from a larger profile to a smaller one and back no longer
+> truncates the roster or clears groups; OCR keeps circled group numbers global
+> across pages; packaging includes RapidOCR / openpyxl / xlrd and the layered modules.
+> ④ **Maintainability**: the OCR front end is split into `image/integral/filters/
+> geometry/pipeline` layers with C++ unit tests; all logic has Python regressions
+> (currently 25 checks).
 
 ---
 
@@ -1503,14 +1540,29 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - **ID mode**: tick "Use ID mode" in the profile window and set a count; that profile
   then uses a numeric 1..N roster, applied automatically when switching to it. Without
   it, the bound external roster is used. Grouping logic is otherwise unchanged.
-- **OCR grouping** (built in, new in 5.1, ready out of the box): the "OCR grouping" button
-  in the profile window accepts **multiple handwritten group photos at once**, merges
-  them in page order, and matches names one-to-one against the current roster:
+- **OCR grouping** (built in since 5.1, enhanced in 5.2, ready out of the box): the
+  "OCR grouping" button in the profile window accepts **multiple handwritten group
+  photos at once**, merges them in page order, and matches names one-to-one against
+  the current roster:
   - **C++ image front end + multi-pass voting**: the bundled Apache-2.0 binary
     `ocr_native/bin/ocr_prep` (pure C++17, no third-party libs) removes ruled lines,
-    enhances local contrast, binarises adaptively and upscales 2×; each photo yields
-    several enhanced passes, aligned by circled group numbers and fused by roster-
-    constrained voting to correct single-pass handwriting errors.
+    enhances local contrast, binarises adaptively, upscales 2× and adds a **projection
+    deskew pass** (new in 5.2 via `geometry.cpp`); each photo yields several enhanced
+    passes, aligned by circled group numbers and fused by roster-constrained voting
+    to correct single-pass handwriting errors.
+  - **Roster-constrained CTC decoding (new in 5.2, same model)**: reuses the raw logits
+    of the bundled PP-OCRv6 recogniser to score every roster name with CTC alignment;
+    it only rescues greedy-OCR misses inside deficit groups, requiring stable high
+    scores across ≥2 passes plus a clear margin over the runner-up. No retraining,
+    no network.
+  - **Ambiguity never gets guessed (new in 5.2)**: if a name receives ≥2 votes in two
+    different groups with too small a gap, it is left unmatched for review instead of
+    picking one; a unique strong CTC winner is required to settle it. This fixes
+    wrong-group mismatches where similar names merged into one person and rescues
+    garbled group leaders.
+  - **Roster switching no longer truncates (fixed in 5.2)**: switching from a larger
+    profile to a smaller one and back preserves the roster and existing groups instead
+    of clearing members / turning them ungrouped.
   - **Roster-constrained, leader-first matching**: only names in the current roster are
     considered; each group's leader is locked before members are assigned, so similar
     names never jump to another group. The review also flags each group's headcount gap.
@@ -1539,7 +1591,7 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - "About": version, copyright, the no-warranty notice and the full Apache-2.0 text,
   (also available from the tray menu and the ball's right-click menu).
   The version has a **single source of truth**: only edit `VERSION` in
-  `ui/about_dialog.py` (currently `5.1.0`):
+  `ui/about_dialog.py` (currently `5.2.0`):
   - the Windows spec substitutes it into the `version_info.txt` template and writes
     `version_info.generated.txt` for PyInstaller (the template is no longer edited by hand);
   - the macOS spec reads it directly for `CFBundleShortVersionString` / `CFBundleVersion`.
@@ -2070,13 +2122,14 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
 ├── ocr/                            # OCR grouping (dependencies bundled, standalone)
-│   ├── recognizer.py               # RapidOCR wrapper (multi-page x multi-pass, lazy-loaded)
+│   ├── recognizer.py               # RapidOCR wrapper (multi-page x multi-pass + CTC evidence)
 │   ├── preprocess.py               # invokes the C++ image front end
-│   ├── grouping.py                 # text parsing + roster-constrained matching (leader first)
-│   ├── fusion.py                   # circled-number alignment + multi-pass voting
+│   ├── grouping.py                 # text parsing + roster-constrained matching + group bands
+│   ├── ctc_lexicon.py              # roster-constrained CTC scoring, rescue gating, tie-break
+│   ├── fusion.py                   # circled-number alignment + voting (ambiguous = no guess)
 │   └── review_dialog.py            # review dialog (never auto-closes, shows headcount gap)
 ├── ocr_native/                     # Apache-2.0 open-source C++17 image front end
-│   ├── include/ocr_prep/           # image / integral / filters / pipeline headers
+│   ├── include/ocr_prep/           # image / integral / filters / geometry / pipeline headers
 │   ├── src/                        # layered implementation + CLI-only main.cpp
 │   ├── tests/test_ocr_prep.cpp     # C++ unit tests (run by build.sh / ctest)
 │   ├── CMakeLists.txt / build.sh / build.bat

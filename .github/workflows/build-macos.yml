@@ -21,6 +21,7 @@ on:
       - "infra/**"
       - "ui/**"
       - "ocr/**"
+      - "ocr_native/**"
       - "native/**"
       - "packaging/macos/**"
       - "tools/**"
@@ -34,6 +35,7 @@ on:
       - "infra/**"
       - "ui/**"
       - "ocr/**"
+      - "ocr_native/**"
       - "native/**"
       - "packaging/macos/**"
   workflow_dispatch:
