@@ -293,6 +293,9 @@ def main() -> int:
           "already points to" in release and "version already released" in release)
     check("release accepts Windows push and local macOS dispatch runs",
           "workflow_run.event == 'workflow_dispatch'" in release)
+    check("release dereferences annotated tags before comparing commit SHA",
+          'if [ "$tag_type" = "tag" ]' in release
+          and 'git/tags/$tag_sha' in release)
     check("Windows guard skips scheduled build for an already-released version",
           "already released; scheduled build skipped" in workflow
           and "refs/tags/V${ver}" in workflow)

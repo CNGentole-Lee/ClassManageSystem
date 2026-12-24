@@ -88,6 +88,11 @@ jobs:
           # 每两天发一封失败邮件（纯噪音）。这里提前判定，优雅跳过。
           if gh release view "$TAG" >/dev/null 2>&1; then
             tag_sha=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha)
+            tag_type=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.type)
+            # annotated tag 的 ref.object.sha 是 tag 对象而非提交，需解引用一次
+            if [ "$tag_type" = "tag" ]; then
+              tag_sha=$(gh api "repos/${{ github.repository }}/git/tags/$tag_sha" --jq .object.sha)
+            fi
             if [ -n "$SHA" ] && [ "$tag_sha" != "$SHA" ]; then
               echo "::notice::$TAG already points to ${tag_sha:0:8} (current build ${SHA:0:8}); version already released, skipping"
               echo "should_publish=false" >> "$GITHUB_OUTPUT"
@@ -385,6 +390,10 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             # 同一个 tag 只允许“重跑同一次发布”，不允许悄悄覆盖旧版本
             tag_sha=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha)
+            tag_type=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.type)
+            if [ "$tag_type" = "tag" ]; then
+              tag_sha=$(gh api "repos/${{ github.repository }}/git/tags/$tag_sha" --jq .object.sha)
+            fi
             if [ "$tag_sha" != "${{ steps.meta.outputs.sha }}" ]; then
               echo "::error::tag $TAG already points to $tag_sha; run tools/bump_version.py and push again"
               exit 1
