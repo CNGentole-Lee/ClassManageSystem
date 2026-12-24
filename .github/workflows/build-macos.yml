@@ -1,110 +1,23 @@
 name: build-macos-app
 
-# 在 macOS 上打包 .app / DMG，并验证原生模块与备份确实进了包。
+# macOS 版只在**本地自托管 runner（macos-local，arm64）**上构建，手动触发：
+#   GitHub → Actions → build-macos-app → Run workflow（分支 main）。
+# 云端 macos-15 排队容量不稳（长时间 queued 会被取消），不再依赖。
+# 构建产物（ClassManageSystem.app / DMG / zip）由 release 工作流取走发版。
 #
-# 为什么用 macos-15：仓库里的 cmd_sign / cmd_verify 是 arm64 构建，
-# macos-15 的 runner 是 arm64，可以直接跑 selftest。
-# （macos-14 已进入退役/限流（brownout），不要再指回去；
-#   需要 Intel 时用 macos-15-intel，但那样跑不了这些二进制。）
-#
-# 本工作流只负责“能打、能跑、包内容正确”，不做公证（notarization）：
+# 只负责“能打、能跑、包内容正确 + ad-hoc 整包签名自检”，不做公证：
 # 那需要 Apple Developer 证书与密钥，属于后续可选项。
+# 首次打开说明见三语 README 的「macOS 用户注意事项」。
 
 on:
-  push:
-    branches: [main, master, migrate/pyside6]
-    paths:
-      - "main.py"
-      - "namepicker/**"
-      - "data/**"
-      - "core/**"
-      - "infra/**"
-      - "ui/**"
-      - "ocr/**"
-      - "ocr_native/**"
-      - "native/**"
-      - "packaging/macos/**"
-      - "tools/**"
-      - "requirements.txt"
-      - ".github/workflows/build-macos.yml"
-  pull_request:
-    paths:
-      - "namepicker/**"
-      - "data/**"
-      - "core/**"
-      - "infra/**"
-      - "ui/**"
-      - "ocr/**"
-      - "ocr_native/**"
-      - "native/**"
-      - "packaging/macos/**"
   workflow_dispatch:
-    inputs:
-      runner:
-        description: "构建位置：cloud=GitHub 云端 / local=本地 self-hosted runner（先本地出包验证，再打 tag 上云）"
-        required: false
-        default: "cloud"
-        type: choice
-        options: ["cloud", "local"]
-  schedule:
-    # 10:00 UTC = 02:00 美西 / 18:00 北京时间：避开美西工作时段
-    - cron: "0 10 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  guard:
-    runs-on: ubuntu-latest
-    outputs:
-      build: ${{ steps.check.outputs.build }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: check
-        shell: bash
-        run: |
-          set -euo pipefail
-          event="${{ github.event_name }}"
-
-          # 手动触发永远执行
-          if [ "$event" = "workflow_dispatch" ]; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # 排除法：默认照常构建，只在【高峰时段】推迟。
-          # 高峰按 GitHub 所在的美西时间（PT）算：08:00-18:00 PT
-          # 对应北京时间 00:00-10:00（PT = CST - 16h，冬令时）。
-          hour=$(TZ=America/Los_Angeles date +%-H)
-          if [ "$event" = "push" ] && [ "$hour" -ge 8 ] && [ "$hour" -lt 18 ]; then
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "peak hour in PT (${hour}:00); deferred to the next off-peak run"
-            exit 0
-          fi
-
-          # 定时任务：当前版本已经发过就不再重复构建。
-          # 旧逻辑只看 "HEAD 有没有 tag"——docs-only 提交没 tag，于是已发布的
-          # 版本会被反复构建、触发 release、最后 failure 发噪音邮件。
-          # 现在按 VERSION 对应的 V-tag 判断：tag 存在即该版本已发，跳过。
-          if [ "$event" = "schedule" ]; then
-            ver=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ui/about_dialog.py | head -n1)
-            if git show-ref --verify --quiet "refs/tags/V${ver}"; then
-              echo "build=false" >> "$GITHUB_OUTPUT"
-              echo "V${ver} already released; scheduled build skipped"
-              exit 0
-            fi
-          fi
-
-          echo "build=true" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: guard
-    if: needs.guard.outputs.build == 'true'
-    # local = 本地 self-hosted runner（真跑同一套 YAML 出包验证）；
-    # 其余路径（push/PR/schedule/dispatch 默认）照旧云端。
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner == 'local') && fromJSON('["self-hosted", "macos-local"]') || 'macos-15' }}
+    runs-on: ["self-hosted", "macos-local"]
     timeout-minutes: 40
 
     steps:
@@ -117,17 +30,9 @@ jobs:
           [ "$arch" = "arm64" ] || {
             echo "::error::this job needs an arm64 runner; got $arch"; exit 1; }
 
-      # 云端 macos-15 runner 用 setup-python 装 3.12。
-      # 本地 self-hosted runner 上 setup-python 会把 macOS 的 toolcache 硬编码到
-      # /Users/runner/hostedtoolcache（普通用户无权创建），所以本地改用 runner 自己的
-      # toolcache（$RUNNER_TOOL_CACHE/Python/3.12.x/arm64，由 ./config.sh 所在目录的 _work 提供）。
-      - uses: actions/setup-python@v5
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.runner == 'local') }}
-        with:
-          python-version: "3.12"
-
+      # 不用 actions/setup-python：它会去写 /Users/runner/hostedtoolcache（普通用户无权）。
+      # 直接用 runner 自己的 toolcache（$RUNNER_TOOL_CACHE/Python/3.12.x/arm64）。
       - name: Use local Python 3.12 toolcache (self-hosted runner)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.runner == 'local' }}
         run: |
           set -euo pipefail
           root="${RUNNER_TOOL_CACHE:-$HOME/actions-runner/_work/_tool}/Python"
@@ -184,6 +89,11 @@ jobs:
         run: |
           APP="dist/ClassManageSystem.app"
           test -d "$APP" || { echo "no .app produced"; exit 1; }
+          # ad-hoc 整包签名自检：签名无效会在别人 Mac 上显示「已损坏，移到废纸篓」，
+          # 必须在构建端即失败（normalize_bundle 在签名后覆写原生二进制，最容易破坏封签）。
+          codesign --verify --deep --strict --verbose=2 "$APP" || {
+            echo "::error::bundle code signature is invalid (would show as damaged on other Macs)"; exit 1; }
+          codesign -dv --verbose=2 "$APP" 2>&1 | grep -E "^(Identifier|Signature|TeamIdentifier)=" || true
           for bin in cmd_sign cmd_verify; do
             test -f "$APP/Contents/Frameworks/native/$bin" || {
               echo "missing $bin in bundle"; exit 1; }

@@ -95,9 +95,13 @@ def main() -> int:
     check("no stale native_manifest path in CI", not stale_manifest,
           "workflows: " + str(stale_manifest))
     mac_ci = read(".github/workflows/build-macos.yml")
-    check("macOS CI triggers on all layered packages",
-          all(f'- "{d}/**"' in mac_ci
-              for d in ("data", "core", "infra", "ui", "ocr")))
+    check("macOS builds locally on the self-hosted runner (manual dispatch only)",
+          '["self-hosted", "macos-local"]' in mac_ci
+          and "workflow_dispatch:" in mac_ci
+          and "\n  push:" not in mac_ci
+          and "\n  schedule:" not in mac_ci)
+    check("macOS build self-checks the ad-hoc bundle signature",
+          "codesign --verify --deep --strict" in mac_ci)
 
     # ---- specs ------------------------------------------------------
     for label, spec, exe in (
@@ -283,11 +287,11 @@ def main() -> int:
     # ---- no release noise from already-released versions (scheduled builds) ---
     check("release gate skips when tag already points elsewhere",
           "already points to" in release and "version already released" in release)
-    for label, wf in (("Windows", workflow),
-                      ("macOS", read(".github/workflows/build-macos.yml"))):
-        check(f"{label} guard skips scheduled build for an already-released version",
-              "already released; scheduled build skipped" in wf
-              and "refs/tags/V${ver}" in wf)
+    check("release accepts Windows push and local macOS dispatch runs",
+          "workflow_run.event == 'workflow_dispatch'" in release)
+    check("Windows guard skips scheduled build for an already-released version",
+          "already released; scheduled build skipped" in workflow
+          and "refs/tags/V${ver}" in workflow)
 
     print("\n" + "=" * 60)
     if failed:

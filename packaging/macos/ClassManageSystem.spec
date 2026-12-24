@@ -12,8 +12,10 @@
 说明：
 - 打出来是**当前 CPU 架构**的原生程序（Apple Silicon 上是 arm64）。
   想同时兼容 Intel 需要 universal2 的 Python + PyQt5，本环境没有，故不做。
-- 未做代码签名/公证。本机运行没问题；拷给别人时对方首次要
-  右键 → 打开，或执行 xattr -dr com.apple.quarantine <app>。
+- PyInstaller 在 arm64 上会自动做 **ad-hoc 整包签名**（identity=None → `-`，不带
+  hardened runtime）；没有 Apple 开发者证书、未公证。别人 Mac 首次打开：拖入
+  「应用程序」→ 系统设置 → 隐私与安全性 → 仍要打开（macOS 15+ 右键打开已失效），
+  或执行 xattr -dr com.apple.quarantine <app>。若提示「已损坏」说明签名/下载损坏。
 - 程序是常驻托盘的工具，BUNDLE 里声明 LSUIElement=True：不占 Dock，
   只留菜单栏图标（与 Windows 版"悬浮球 + 托盘"的形态一致）。
 """

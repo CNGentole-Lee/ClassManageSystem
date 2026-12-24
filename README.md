@@ -250,6 +250,23 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ### 下载可运行版本
 
+> ### 🍎 macOS 用户注意事项（首次打开必读）
+> **先安装**：双击 DMG，把 `ClassManageSystem.app` **拖进「应用程序」**（安装窗口右侧的 Applications 文件夹图标）。
+> 不要直接在 DMG /「下载」目录里运行——那样程序会被系统挂到临时只读位置，数据目录和开机自启都会去错地方。
+>
+> **首次打开被拦是正常的**：macOS 版做了 ad-hoc 整包签名（没有 Apple 开发者证书、未公证，但签名完整），
+> 第一次双击会弹「**Apple 无法验证“ClassManageSystem”是否包含恶意软件**」或「**无法验证开发者**」：
+> 1. 在弹窗点「**完成**」（不要点「移到废纸篓」）；
+> 2. 打开 **系统设置 → 隐私与安全性**，滚到「安全性」区域，点「**仍要打开**」并确认。
+>    （macOS 15 起右键 → 打开已失效，必须走这里；旧版系统也可以用终端：
+>    `xattr -dr com.apple.quarantine /Applications/ClassManageSystem.app`）
+> 3. 批准一次后，今后双击即可正常打开。
+>
+> **两个注意**：
+> - 如果提示的是「**无法验证** / **无法检查是否包含恶意软件**」→ 按上面 1-2 步「仍要打开」即可，**绝不要点「移到废纸篓」**；
+> - 如果提示「**已损坏，你应该将它移到废纸篓**」→ 说明下载包不完整或签名被破坏，请**重新下载 DMG**，不要保留损坏的副本。
+> - 每次升级到新版本后首次打开需要再批准一次（旧版本只要之前放行过就不会再拦）。
+
 当前版本 **5.2.0**（`ui/about_dialog.py` 的 `VERSION = "5.2.0"`）。
 
 在 **GitHub Releases** 下载（若尚未发布，见 [打包](#打包) 自行构建）。
@@ -722,12 +739,10 @@ python tools/fairness_burnin.py
 
 ### Windows —— 本机打包或 CI 出包
 
-> CI 出包**已启用**：`.github/workflows/` 下有 3 条流程——
-> `build-windows.yml`（Windows 安装包）、`build-macos.yml`（macOS .app/DMG）、
-> `release.yml`（构建成功后自动发 GitHub Release）。
-> Windows 工作流在 push 到 `main`/`master`、PR、手动触发时运行，另有每日定时构建
-> （10:00 UTC = 18:00 北京时间）。本机打包仍是 PyInstaller 一步，
-> 测试已可在无头环境运行，不需要真实显示器。
+> 出包分工（5.2 起）：**Windows 走云端 CI**（`build-windows.yml`，push 到 `main`/`master`、PR、手动触发，另有每日定时）；
+> **macOS 改在本地自托管 runner 构建**（`build-macos.yml` 只保留 `workflow_dispatch`，runs-on `macos-local`，
+> 在 Mac 上手动触发，避开云端 macos-15 排队容量问题）；`release.yml` 在 Windows 与 macOS
+> 同一提交都构建成功后自动发 GitHub Release。测试已可在无头环境运行，不需要真实显示器。
 
 请在任意一台 Windows 上打包：
 
@@ -771,6 +786,7 @@ packaging/macos/build.command        # 双击也可以
 
 Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）：
 测试 → PyInstaller 目录包 → Inno Setup → 上传安装包与便携版。
+macOS 的 DMG 在本地Mac的 `macos-local` runner 上手动触发 `build-macos-app` 工作流构建。
 
 ### 产物说明
 
@@ -781,7 +797,9 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 - **Qt 库是独立文件**（`_internal/` 下的 `Qt*.dll` / `.framework`），安装后可被替换，
   满足 LGPL v3 对「用户能替换库」的要求；单文件 EXE 做不到这一点，因此不再使用；
 - 配置与日志写在 EXE / `.app` 同级目录（只读目录则回退 `%APPDATA%\ClassTerminal2411`），密钥在用户主目录；
-- **未做代码签名**：Windows 首次运行 SmartScreen 会提示「未知发布者」，点「更多信息 → 仍要运行」；macOS 拷给别人后首次需**右键 → 打开**。
+- **签名状态**：Windows 未做代码签名，首次运行 SmartScreen 提示「未知发布者」→「更多信息 → 仍要运行」；
+  macOS 做的是 **ad-hoc 整包签名**（无开发者证书、未公证），别人 Mac 上首次打开按顶部
+  「[macOS 用户注意事项](#下载可运行版本)」走：**拖入「应用程序」→ 系统设置 → 隐私与安全性 → 仍要打开**。
 
 ---
 
@@ -898,7 +916,7 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   ├── run_all_tests.command        # macOS 双击启动器
 │   └── run_all_tests.bat            # Windows 双击启动器
 │
-└── .github/workflows/         # CI（已启用）：Windows 安装包 / macOS .app / 自动发 Release
+└── .github/workflows/         # CI：Windows 安装包（云端）/ macOS 本地 runner 手动构建 / 自动发 Release
 ```
 
 ---
@@ -1106,7 +1124,7 @@ tasklist | findstr /I "python ClassManage"  # Windows
   混淆只抬高静态分析的成本，**不是密码学保护**；涉及的上下文标识是公开常量名，不是密钥。
   这不是安全问题——同账户能调试时，运行中的密钥本来就可被提取（见下一条同账户限制）。
   `tools/tamper_check.py` 只把这一项记为提示，不判失败。
-- **未做代码签名/公证**：Windows 有 SmartScreen 提示，macOS 拷贝到别的机器需右键打开。
+- **未做开发者证书签名/公证**：Windows 有 SmartScreen 提示（「更多信息 → 仍要运行」）；macOS 仅 ad-hoc 整包签名（签名有效、未公证），别的机器首次打开按顶部「macOS 用户注意事项」：拖入「应用程序」→ 系统设置 → 隐私与安全性 → 仍要打开（macOS 15+ 右键打开已失效）。
 - **不能交叉编译**：受限于 PyInstaller，macOS 上打不出 `.exe`，Windows 包必须在 Windows 上构建。
   （测试本身已可在无头环境运行：`tools/run_all_tests.py` 默认 offscreen。）
 - **macOS 全屏覆盖靠「应用激活策略」**：窗口层级再高也没用 —— regular 应用自己占着
@@ -1452,6 +1470,26 @@ The first run creates an encrypted config next to the program; with no saved nam
 a default list of the numbers 1–99 is generated.
 
 ### Download a ready-to-run build
+
+> ### 🍎 macOS first-launch notice (read first)
+> **Install first**: open the DMG and **drag `ClassManageSystem.app` into Applications**
+> (the standard installer window with the Applications alias on the right). Do **not** run it
+> straight from the DMG or Downloads — macOS would then launch it from a random read-only
+> location (App Translocation), so the data folder and login item would point to the wrong place.
+>
+> **The first-launch block is expected**: the macOS build is **ad-hoc signed** (complete bundle
+> signature, but no Apple Developer certificate and not notarised). On first double-click macOS
+> shows “Apple cannot verify whether ClassManageSystem contains malware” / “unidentified developer”:
+> 1. Click **Done** (do **not** click “Move to Trash”);
+> 2. Open **System Settings → Privacy & Security**, scroll to **Security** and click **Open Anyway**, then confirm.
+>    (Since macOS 15 the right-click → Open shortcut is gone; on older macOS you may also run
+>    `xattr -dr com.apple.quarantine /Applications/ClassManageSystem.app` in Terminal.)
+> 3. Approve once; later double-clicks work normally.
+>
+> **Two notes**:
+> - “Cannot verify / cannot check for malware” → follow steps 1–2 and allow it; **never** click “Move to Trash”.
+> - “Is damaged and should be moved to the Trash” → the download is incomplete or the signature was broken: **download the DMG again** instead of keeping the broken copy.
+> - Each new version needs one approval on first launch (versions already approved are fine afterwards).
 
 Current version: **5.2.0** (`VERSION = "5.2.0"` in `ui/about_dialog.py`).
 
@@ -1992,12 +2030,12 @@ platform-specific calls in `try/except` with silent degradation, use PySide6's b
 
 ### Windows — build locally or let CI do it
 
-> CI builds are **enabled**: `.github/workflows/` has three pipelines —
-> `build-windows.yml` (Windows installer), `build-macos.yml` (macOS .app/DMG) and
-> `release.yml` (publishes a GitHub Release automatically after a successful build).
-> The Windows workflow runs on pushes to `main`/`master`, pull requests, manual dispatch
-> and a daily schedule (10:00 UTC = 18:00 Beijing time). A local build is still a single
-> PyInstaller step, and the test suite is headless-safe, so no display is required.
+> Release split (since 5.2): **Windows is built in cloud CI** (`build-windows.yml` on pushes
+> to `main`/`master`, pull requests, manual dispatch and a daily schedule);
+> **macOS is built locally on the self-hosted `macos-local` runner** (`build-macos.yml` is
+> `workflow_dispatch` only, avoiding the cloud macos-15 queue); `release.yml` publishes a
+> GitHub Release automatically once both platforms succeed for the same commit. The test
+> suite is headless-safe, so no display is required.
 
 On any Windows machine, build with:
 
@@ -2051,6 +2089,8 @@ Apple Silicon; a universal build needs universal2 Python + PySide6).
 
 The Windows installer is produced by CI (`.github/workflows/build-windows.yml`):
 tests → PyInstaller onedir → Inno Setup → upload installer and portable zip.
+The macOS DMG is built by manually dispatching `build-macos-app` on the local
+`macos-local` runner.
 
 ### About the artifacts
 
@@ -2065,9 +2105,10 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 - Config and logs are written next to the EXE / `.app` (falling back to
   `%APPDATA%\ClassTerminal2411` for read-only directories); the key lives in the home
   directory.
-- **Not code-signed**: Windows SmartScreen shows "Unknown publisher" on first run — click
-  "More info → Run anyway". On macOS a copied build must be opened with
-  **right-click → Open** the first time.
+- **Signing status**: Windows is not code-signed (SmartScreen → "More info → Run anyway").
+  macOS carries a complete **ad-hoc bundle signature** (no Developer ID, not notarised);
+  on another Mac follow the [macOS first-launch notice](#download-a-ready-to-run-build):
+  drag into Applications → System Settings → Privacy & Security → **Open Anyway**.
 
 ---
 
@@ -2185,7 +2226,7 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   ├── run_all_tests.command        # macOS double-click launcher
 │   └── run_all_tests.bat            # Windows double-click launcher
 │
-└── .github/workflows/         # CI (enabled): Windows installer / macOS app / auto Release
+└── .github/workflows/         # CI: Windows installer (cloud) / macOS local runner dispatch / auto Release
 ```
 
 ---
@@ -2438,8 +2479,10 @@ ASCII + CRLF.
   involved are public constants, not keys. This is not a security hole — anyone who can
   debug under the same account can extract the running key anyway (see the same-account
   limitation below). `tools/tamper_check.py` reports this as a note, not a failure.
-- **No code signing / notarisation**: Windows shows SmartScreen, and macOS requires
-  right-click → Open when the app is copied to another machine.
+- **No Developer ID signing / notarisation**: Windows shows SmartScreen ("More info → Run
+  anyway"); macOS is ad-hoc bundle-signed only (valid signature, not notarised), so on
+  another Mac follow the top-of-README macOS notice: drag to Applications → System Settings
+  → Privacy & Security → Open Anyway (right-click → Open no longer works on macOS 15+).
 - **No cross-compilation**: PyInstaller does not support it — on macOS you cannot produce
   a `.exe`, and the Windows build must run on Windows (locally or on a Windows runner).
   The test suite itself is headless-safe (`QT_QPA_PLATFORM=offscreen`), and CI builds for
