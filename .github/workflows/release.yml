@@ -192,11 +192,14 @@ jobs:
             sleep 30
           done
 
+          # 上面 read 进的是 w_id / m_id，这里显式赋给 win_id / mac_id 供下载步骤使用
+          # （曾因未赋值导致 `gh run download ""` 下载了仓库里其它提交的旧产物）。
+          win_id="${w_id:-}"; mac_id="${m_id:-}"
           echo "windows_ok=$win_ok" >> "$GITHUB_OUTPUT"
           echo "macos_ok=$mac_ok"   >> "$GITHUB_OUTPUT"
           [ -n "$win_id" ] && echo "windows_run=$win_id" >> "$GITHUB_OUTPUT"
           [ -n "$mac_id" ] && echo "macos_run=$mac_id"   >> "$GITHUB_OUTPUT"
-          echo "windows_ok=$win_ok macos_ok=$mac_ok"
+          echo "windows_ok=$win_ok macos_ok=$mac_ok win_run=${win_id:-none} mac_run=${mac_id:-none}"
 
           if [ "$win_ok" != "true" ] && [ "$mac_ok" != "true" ]; then
             echo "::error::no successful build for $SHA on either platform"

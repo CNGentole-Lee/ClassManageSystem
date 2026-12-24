@@ -296,6 +296,9 @@ def main() -> int:
     check("release dereferences annotated tags before comparing commit SHA",
           'if [ "$tag_type" = "tag" ]' in release
           and 'git/tags/$tag_sha' in release)
+    check("release downloads artifacts from the exact build run IDs",
+          'win_id="${w_id:-}"' in release and 'mac_id="${m_id:-}"' in release
+          and 'gh run download "${{ steps.runs.outputs.windows_run }}"' in release)
     check("Windows guard skips scheduled build for an already-released version",
           "already released; scheduled build skipped" in workflow
           and "refs/tags/V${ver}" in workflow)
