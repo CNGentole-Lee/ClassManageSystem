@@ -141,6 +141,44 @@ def _main() -> int:
     NS.unbind_profile(p_stale)
     ps.delete(p_stale)
 
+    print("\n--- Q1: switching rosters never truncates another profile's groups ---")
+    # 场景：预设 A 38 人 6 组（未绑定名单），预设 B 25 人 0 组（绑定名单）。
+    # 老师先在 A 激活时导入了 25 人名单，再切到 B、再切回 A 导入 38 人名单。
+    # 旧实现里 A 激活时的 sync_roster(25) 会把 A 的成员表截成 25，
+    # 之后补回 38 个槽位全为 0，26 号以后全部「未分组」。
+    p_a = ps.create("A38")
+    ps.set_rule(p_a, 6, len(chem_names))
+    a_map = {i: i % 6 + 1 for i in range(len(chem_names))}
+    ps.assign_bulk(p_a, a_map)
+    p_b = ps.create("B25")
+    ps.set_rule(p_b, 0, len(ja_names))
+    NS.bind_profile(p_b, ja_src["id"])
+
+    ps.use(p_a)
+    engine.load_names_from_file(ja_file)        # A 激活时临时加载 25 人名单
+    ps.sync_roster(len(engine.get_names()), p_a)
+    check("syncing a shorter roster does not truncate active profile members",
+          ps.get(p_a)["members"] == [a_map[i] for i in range(len(chem_names))],
+          f"len={len(ps.get(p_a)['members'])}")
+
+    ps.use(p_b)
+    ps.sync_roster(len(ja_names), p_b)
+    check("switching to 0-group profile keeps A intact",
+          ps.get(p_a)["members"] == [a_map[i] for i in range(len(chem_names))])
+
+    ps.use(p_a)
+    engine.load_names_from_file(chem_file)      # 切回 A 的正确名单
+    ps.sync_roster(len(engine.get_names()), p_a)
+    check("group map is complete after switching back",
+          ps.get(p_a)["members"] == [a_map[i] for i in range(len(chem_names))])
+    member_of = {name: ps.get(p_a)["members"][i]
+                 for i, name in enumerate(engine.get_names())}
+    check("all 38 names receive a group", all(member_of.values()),
+          f"grouped={sum(1 for v in member_of.values() if v)}/{len(member_of)}")
+    ps.delete(p_a)
+    ps.delete(p_b)
+    engine.load_names_from_file(ja_file)        # 恢复后续用例的 25 人名单
+
     print("\n--- Q2: ID mode checkbox + count ---")
     p_ids = ps.create("学号课")
     dialog._current_id = p_ids

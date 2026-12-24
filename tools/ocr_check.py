@@ -125,6 +125,60 @@ def main() -> int:
     check("cancel button present", any("取消" in t or "Cancel" in t for t in buttons))
     check("no auto-close timer", dlg.findChildren(__import__("PySide6.QtCore", fromlist=["QTimer"]).QTimer) == [])
 
+    print("\n--- 5. 多页合并：两页组头连续编号 ---")
+    from ocr import recognize_many
+    from ocr.recognizer import _PAGE_GAP
+    check("recognize_many exported", callable(recognize_many))
+    page2 = [
+        GroupLine("⑤组长：唐文远（7人）", y=280 + _PAGE_GAP),
+        GroupLine("组员：秦嘉乐、姜思雨", y=360 + _PAGE_GAP),
+        GroupLine("⑥组长：方文杰（6人）", y=700 + _PAGE_GAP),
+        GroupLine("组员：宋菲、贺碧如", y=780 + _PAGE_GAP),
+    ]
+    page1 = [
+        GroupLine("化学小组：", y=100),
+        GroupLine("①组长：程明远（6人）", y=300),
+        GroupLine("组员：汪泽辰、许明灿", y=380),
+        GroupLine("②组长：林予宁", y=600),
+        GroupLine("组员：苏景桐、林知夏", y=680),
+    ]
+    multi = match_groups(parse_lines(page1 + page2), names)
+    check("two pages yield four consecutive groups",
+          set(multi.groups) == {1, 2, 3, 4}, str(sorted(multi.groups)))
+    check("page order preserved (group 4 is page 2's last group)",
+          "方文杰" in [names[i] for i in multi.groups[4]])
+
+    print("\n--- 6. 手写噪声：乱码标签 + 同音错字 + 名字粘连 ---")
+    typo_pool = "嵘崧淼焱鑫曜曦岚霏韬炜铭楷睿彤晗"
+    def typo(name, i):
+        ch = typo_pool[(sum(map(ord, name)) + i) % len(typo_pool)]
+        return name[:1] + ch + name[2:]
+    homo = {"嘉": "家", "明": "名", "远": "院", "宁": "凝", "泽": "择", "诺": "若"}
+    def homophone(name):
+        for a, b in homo.items():
+            if a in name:
+                return name.replace(a, b, 1)
+        return typo(name, 1)
+    g1, g2, g3 = names[0:6], names[6:12], names[12:18]
+    noisy = [
+        GroupLine("化学小组：", y=100), GroupLine("Meme No.", y=110),
+        GroupLine(f"①组长：{homophone(g1[0])}（6人）", y=200),
+        GroupLine(f"细水：{typo(g1[1], 1)}.{g1[2]}{g1[3]}、{homophone(g1[4])}", y=260),
+        GroupLine(g1[5], y=320),
+        GroupLine(f"②组长：{typo(g2[0], 1)}", y=500),
+        GroupLine(f"黎水：{g2[1]}{g2[2]}，{homophone(g2[3])}.{g2[4]}、{g2[5]}", y=560),
+        GroupLine(f"③组长：{homophone(g3[0])}（6人）", y=800),
+        GroupLine(f"组水：{typo(g3[1], 1)}、{g3[2]}.{g3[3]}{g3[4]}、{homophone(g3[5])}", y=860),
+    ]
+    want = {n: gi for gi, g in enumerate((g1, g2, g3), 1) for n in g}
+    got = {names[i]: gi for gi, idxs in match_groups(parse_lines(noisy), names).groups.items()
+           for i in idxs}
+    correct = sum(1 for n, gi in want.items() if got.get(n) == gi)
+    wrong = sum(1 for n, gi in got.items() if n in want and want[n] != gi)
+    check("handwriting noise: all 18 matched to right group", correct == 18,
+          f"{correct}/18, wrong={wrong}")
+    check("handwriting noise: zero wrong-group assignment", wrong == 0)
+
     print("\n" + "=" * 60)
     if failures:
         print(f"{len(failures)} FAILED: {failures}")

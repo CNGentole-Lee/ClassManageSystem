@@ -7,9 +7,9 @@
 
 匹配策略（见 dev-notes/ocr-grouping-plan.md）
     1. 文本行按 y 排序，识别组头（① / ② / ④名字(组长) 等）与组员行。
-    2. 每行拆出候选人名片段（去「组长/组员」、括号人数、标点）。
-    3. 只在给定名单里找对应：子串/编辑距离/字符重合的综合分。
-    4. 全局唯一分配：按分数从高到低，一人只进一组；低分候选不强行归组。
+    2. 每行拆出候选人名片段（去「组长/组员」、括号人数、标点；对粘连长串补滑窗）。
+    3. 只在给定名单里找对应：字符相似 + 姓/尾字锚定 + 同音加分（复用内置 pypinyin）。
+    4. 两阶段全局唯一分配：先锁定组长，再按分数降序分配组员；一人只进一组。
     5. 结果里明确列出「未匹配的人」，由公示弹窗告知老师。
 """
 
@@ -22,12 +22,47 @@ from difflib import SequenceMatcher
 #: 组头标记：① ~ ⑳，或行首的 1/2/3 加「组」字
 _CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 _MARK_RE = re.compile(r"^\s*(?:([①-⑳])|(\d{1,2}))\s*(?:组|组[:，,]|[.、])")
-_GROUP_HEAD_RE = re.compile(r"(组长|组员|组关|组水|组衣|组炎|组光|组为|组米)")
+# 手写图里「组长」「组员」常被识别成「组水/组米/组衣/组为」等，统一当标签剥掉
+_GROUP_HEAD_RE = re.compile(r"组[长员水米光炎衣为兄元木人关兄]?")
 _BRACKET_RE = re.compile(r"[（(][^）)]*[）)]")
 _SPLIT_RE = re.compile(r"[\s，,。.、;；:：/\\|]+")
 
-#: 匹配阈值：低于此分不认。实测正确候选 0.91~1.04、次优 0.52，取中间值。
-MIN_SCORE = 0.72
+#: 匹配阈值：低于此分不认。降低阈值 + 姓/拼音加权，救回手写错字与粘连，
+#: 仍由「全局唯一分配 + 公示弹窗人工核对」兜底，不会静默串组。
+MIN_SCORE = 0.64
+
+_pinyin_fn = None
+_pinyin_tried = False
+
+
+def _pinyin_pair(name: str, sub: str) -> tuple[list[str], list[str]] | None:
+    """取等长两个片段的无声调拼音；内置 pypinyin 不可用时安静降级。"""
+    global _pinyin_fn, _pinyin_tried
+    if not _pinyin_tried:
+        _pinyin_tried = True
+        try:
+            from ui.ja_name import _get_pinyin
+            got = _get_pinyin()
+            if got:
+                _pinyin_fn, _style = got
+        except Exception:                                  # noqa: BLE001
+            pass
+    if _pinyin_fn is None or len(name) != len(sub) or len(name) < 2:
+        return None
+    try:
+        from pypinyin import Style
+        return (_pinyin_fn(name, style=Style.NORMAL),
+                _pinyin_fn(sub, style=Style.NORMAL))
+    except Exception:                                      # noqa: BLE001
+        return None
+
+
+def _pinyin_bonus(name: str, sub: str) -> float:
+    pair = _pinyin_pair(name, sub)
+    if pair is None:
+        return 0.0
+    same = sum(1 for a, b in zip(*pair) if a == b)
+    return 0.10 * same
 
 
 @dataclass
@@ -47,6 +82,8 @@ class GroupedResult:
     groups: dict[int, list[int]] = field(default_factory=dict)
     unmatched: list[str] = field(default_factory=list)
     raw_lines: list[str] = field(default_factory=list)
+    #: 手写表格里「(6人)」标注的每组人数，用于公示时提示老师哪组还缺人
+    expected: dict[int, int] = field(default_factory=dict)
 
     def group_of(self, index: int) -> int:
         for g, members in self.groups.items():
@@ -60,6 +97,7 @@ def parse_lines(lines: list[GroupLine]) -> list[list[str]]:
 
     组头判定：行首是圈号/数字组号，或含「(组长)」「（组长）」等标记。
     组头之前的内容（如「化学小组：」、日期水印）忽略。
+    多图合并后的行带页码 y 偏移，因此按 y 排序即「页序 → 页内行序」。
     """
     rows = sorted(lines, key=lambda ln: (round(ln.y / 24), ln.x))
     groups: list[list[str]] = []
@@ -69,7 +107,7 @@ def parse_lines(lines: list[GroupLine]) -> list[list[str]]:
         if not text:
             continue
         # 明显的页眉/水印，不是分组内容
-        if re.match(r"^(Meme|Date|Mo\s|Tu\s|We\s|Th\s|Fr\s|Sa\s|Su\s)", text, re.I):
+        if re.match(r"^(Meme|Date|Mo\s|Tu\s|We\s|Th\s|Fr\s|Sa\s|Su)", text, re.I):
             continue
         if "小组" in text and len(text) <= 8:
             continue
@@ -77,7 +115,7 @@ def parse_lines(lines: list[GroupLine]) -> list[list[str]]:
         # （样图里「⑤陶文.（组水）」的"组长"就被 OCR 误成"组水"）。
         head = (bool(re.match(r"^\s*[①-⑳]", text))
                 or bool(_MARK_RE.match(text))
-                or bool(re.search(r"[（(]\s*组[长水米光炎衣为]\s*[）)]", text)))
+                or bool(re.search(r"[（(]\s*组[长水米光炎衣为兄元木人关]\s*[）)]", text)))
         if head:
             if current is not None:
                 groups.append(current)
@@ -95,9 +133,23 @@ def _candidates(text: str) -> list[str]:
     # 去组头标记（① 2组长 等）；圈号要逐个删，行首和行中都可能残留
     s = _MARK_RE.sub("", s)
     s = "".join(ch for ch in s if ch not in _CIRCLED)
+    # 手写「组员」常被 OCR 认成任意两字乱码；分组表每行冒号前都是标签而非姓名，
+    # 整段剥掉比枚举误识别字更可靠（名单姓名不会带冒号）。
+    if ":" in s or "：" in s:
+        label, rest = re.split(r"[:：]", s, maxsplit=1)
+        if len(label.strip()) <= 6:
+            s = rest
     s = _GROUP_HEAD_RE.sub("", s)
     s = _BRACKET_RE.sub("", s)
-    return [p.strip() for p in _SPLIT_RE.split(s) if len(p.strip()) >= 2]
+    parts = [p.strip() for p in _SPLIT_RE.split(s) if len(p.strip()) >= 2]
+    # 手写常有「张三李四」两个名字连写、中间没标点；补 2/3 字滑窗片段，
+    # 让等长拼音与相似度都能命中其中的人名。
+    extra: list[str] = []
+    for p in parts:
+        if len(p) >= 5 and re.fullmatch(r"[\u4e00-\u9fff]+", p):
+            for size in (2, 3):
+                extra.extend(p[i:i + size] for i in range(len(p) - size + 1))
+    return parts + extra
 
 
 def _similarity(name: str, candidate: str) -> float:
@@ -112,6 +164,14 @@ def _similarity(name: str, candidate: str) -> float:
             ratio = SequenceMatcher(None, name, sub).ratio()
             overlap = len(set(name) & set(sub))
             score = ratio + 0.12 * overlap
+            # 手写识别常见错 1~2 字：姓氏与尾字锚定 + 同音加分把真名拉回阈值之上
+            if sub[0] == name[0]:
+                score += 0.08
+            if sub[-1] == name[-1]:
+                score += 0.06
+            score += _pinyin_bonus(name, sub)
+            # 片段与姓名长度差越大，偶然撞分的概率越高
+            score -= 0.04 * abs(len(sub) - len(name))
             if name in candidate:
                 score = max(score, 1.05)
             best = max(best, score)
@@ -121,13 +181,10 @@ def _similarity(name: str, candidate: str) -> float:
 def match_groups(groups: list[list[str]], names: list[str]) -> GroupedResult:
     """按名单约束匹配；返回分组结果与未匹配名单。
 
-    全局唯一分配：收集所有 (分数, 组号, 名单下标) 候选，按分数降序处理，
-    一个人只分配一次；分数低于 MIN_SCORE 的候选直接丢弃。
+    全局唯一分配：两阶段（组长优先 → 组员按分数降序），一人只分配一次；
+    分数低于 MIN_SCORE 的候选直接丢弃。
     """
     result = GroupedResult(raw_lines=[t for g in groups for t in g])
-    # 两阶段分配：先锁定组头（组长），再分配组员。
-    # 原因：样图里「1组长：程怀远」会被第5组粘连片段「程明轩林玄让」里的
-    # 「程明轩」抢走（一字之差），导致组长跑错组。组头一次次优先级最高。
     used: set[int] = set()
     for gi, lines in enumerate(groups, start=1):
         if not lines:
@@ -157,6 +214,10 @@ def match_groups(groups: list[list[str]], names: list[str]) -> GroupedResult:
             continue
         used.add(idx)
         result.groups.setdefault(gi, []).append(idx)
+    for gi, lines in enumerate(groups, start=1):
+        m = re.search(r"[（(]\s*(\d{1,2})\s*人\s*[）)]", " ".join(lines))
+        if m:
+            result.expected[gi] = int(m.group(1))
     for gi in result.groups:
         result.groups[gi].sort()
     result.unmatched = [name for idx, name in enumerate(names) if idx not in used]

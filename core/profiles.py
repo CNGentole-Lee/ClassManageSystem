@@ -160,17 +160,23 @@ class ProfileStore:
             新下标在数组里还不存在，写入时会被 C++ 判为越界**静默丢弃** ——
             公平计数就这么无声地丢了。每次名单加载后对齐一次，它才不会丢。
 
-            增长时原有次数保留（resize 只补 0），缩短时尾部截断，
-            与「名单变短丢越界项」的既有语义一致。
+        成员表（人 → 组）只增不减：它承载的是老师手工分配的分组规则，
+        一旦被一张较短的临时名单截断，原生层 OP_PROFILE_RULE 会直接把
+        尾部槽位 resize 掉、组号永久变 0 —— 切回原名单时，多出来的人就
+        全成了「未分组」（Q1 回归：38 人 6 组预设切到 25 人日语预设后
+        26 号以后全部掉组）。抽取次数同理宁可多留几个空槽，也不能越界
+        静默丢弃。真正需要缩短成员表时，由预设窗口显式保存来做。
         """
         profile = self._pick(pid)
         if profile is None:
             return False
         count = max(0, int(name_count))
-        if (len(profile.get("members", [])) == count
-                and len(profile.get("draw_counts", [])) == count):
+        old_members = len(profile.get("members", []))
+        old_draws = len(profile.get("draw_counts", []))
+        target = max(old_members, old_draws, count)
+        if old_members == target and old_draws == target:
             return False
-        self.set_rule(profile["id"], int(profile.get("group_count", 0)), count)
+        self.set_rule(profile["id"], int(profile.get("group_count", 0)), target)
         return True
 
     def assign(self, pid: int, index: int, group: int) -> None:

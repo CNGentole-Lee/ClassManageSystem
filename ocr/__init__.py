@@ -1,6 +1,6 @@
 """ocr —— 图片分组识别（独立顶层包，不属于 namepicker 兼容层）。
 
-用途：拍一张手写的分组名单，识别字迹并与**当前名单**一一对应地自动分组。
+用途：拍一张或多张手写的分组名单，按页序合并、识别字迹并与**当前名单**一一对应地自动分组。
 模块：
 
     recognizer.py   封装 RapidOCR（Apache-2.0），随程序内置依赖，开箱即用。
@@ -18,10 +18,12 @@
 from __future__ import annotations
 
 from .grouping import GroupedResult, GroupLine, match_groups, parse_lines
+from .recognizer import recognize, recognize_many
 from .review_dialog import ReviewDialog
 
 __all__ = [
-    "GroupedResult", "GroupLine", "match_groups", "parse_lines", "ReviewDialog",
+    "GroupedResult", "GroupLine", "match_groups", "parse_lines",
+    "recognize", "recognize_many", "ReviewDialog",
 ]
 
 #: OCR 引擎随安装包自带；这里仅做健康检查（依赖损坏/精简环境时返回 False）。

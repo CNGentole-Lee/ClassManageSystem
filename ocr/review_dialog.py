@@ -55,10 +55,19 @@ class ReviewDialog(QDialog):
 
         for group in sorted(result.groups):
             members = [names[i] for i in result.groups[group] if 0 <= i < len(names)]
-            title = QLabel(tr("第 {g} 组（{n} 人）：{who}",
-                              "Group {g} ({n}): {who}",
-                              "第 {g} グループ（{n} 名）: {who}",
-                              g=group, n=len(members), who="、".join(members)))
+            expected = result.expected.get(group)
+            if expected and len(members) < expected:
+                title = QLabel(tr("第 {g} 组（{n}/{e} 人，缺 {d} 人）：{who}",
+                                  "Group {g} ({n}/{e}, {d} missing): {who}",
+                                  "第 {g} グループ（{n}/{e} 名、{d} 名不足）: {who}",
+                                  g=group, n=len(members), e=expected,
+                                  d=expected - len(members), who="、".join(members)))
+                title.setStyleSheet(f"color: {theme.c('warning')};")
+            else:
+                title = QLabel(tr("第 {g} 组（{n} 人）：{who}",
+                                  "Group {g} ({n}): {who}",
+                                  "第 {g} グループ（{n} 名）: {who}",
+                                  g=group, n=len(members), who="、".join(members)))
             title.setWordWrap(True)
             rows.addWidget(title)
 

@@ -109,10 +109,10 @@ class ProfileDialog(QDialog):
         # OCR 智能分组：从手写照片识别并一一对应到名单（独立 ocr/ 包）
         self._ocr_btn = QPushButton(tr("OCR 识别分组", "OCR grouping", "OCR グループ分け"))
         self._ocr_btn.setToolTip(
-            tr("从手写分组照片识别名字，与当前名单对应后弹窗公示；采用后仍需点「保存」。",
-               "Recognise names from a photo of a handwritten list, match them to "
-               "the current roster, then show a review dialog. Press Save afterwards.",
-               "手書きのグループ表の写真から名前を認識し、現在の名簿と対応付けて確認画面を表示します。採用後は「保存」が必要です。"))
+            tr("可一次选多张手写分组照片，按页序自动合并成同一套分组；与名单对应后弹窗公示，采用后仍需点「保存」。",
+               "Select one or more photos of a handwritten list; pages are merged "
+               "in order, matched to the roster, then shown for review. Press Save afterwards.",
+               "手書きのグループ表の写真を複数枚まとめて選択できます。ページ順に結合して名簿と対応付け、確認画面を表示します。採用後は「保存」が必要です。"))
         self._ocr_btn.clicked.connect(self._on_ocr)
         rule.addWidget(self._ocr_btn)
         rule.addSpacing(12)
@@ -234,9 +234,9 @@ class ProfileDialog(QDialog):
                "Spread the current names evenly across the groups (fills the form only — nothing is saved until you click Save)", "現在の人数を各グループに均等割り当て（画面に入力するだけ、「保存」で反映）"))
         self._ocr_btn.setText(tr("OCR 识别分组", "OCR grouping", "OCR グループ分け"))
         self._ocr_btn.setToolTip(
-            tr("从手写分组照片识别名字，与当前名单对应后弹窗公示；采用后仍需点「保存」。",
-               "Recognise names from a photo of a handwritten list, match them to the current roster, then show a review dialog. Press Save afterwards.",
-               "手書きのグループ表の写真から名前を認識し、現在の名簿と対応付けて確認画面を表示します。採用後は「保存」が必要です。"))
+            tr("可一次选多张手写分组照片，按页序自动合并成同一套分组；与名单对应后弹窗公示，采用后仍需点「保存」。",
+               "Select one or more photos of a handwritten list; pages are merged in order, matched to the roster, then shown for review. Press Save afterwards.",
+               "手書きのグループ表の写真を複数枚まとめて選択できます。ページ順に結合して名簿と対応付け、確認画面を表示します。採用後は「保存」が必要です。"))
         self._lang_combo.setToolTip(
             tr("设为「日本語」后，这个预设抽人时显示三行名（罗马音/假名/中文）。",
                "Set to Japanese to show 3-line names (romaji / kana / Chinese) when drawing in this profile.", "「日本語」にすると、このプリセットの抽選で三行名（ローマ字/かな/中国語）を表示します。"))
@@ -598,12 +598,12 @@ class ProfileDialog(QDialog):
         self._rebuild_rows()
 
     def _on_ocr(self) -> None:
-        """OCR 识别分组：选图 → 识别 → 公示（不自动关）→ 采用后填入表格。
+        """OCR 识别分组：多选照片 → 合并识别 → 公示（不自动关）→ 采用后填入表格。
 
         全程不写链；采用后仍要用户点「保存」。OCR 依赖随安装包内置，开箱即用。
         """
         from ocr import ReviewDialog, match_groups, parse_lines, recognizer_available
-        from ocr.recognizer import OcrUnavailable, recognize
+        from ocr.recognizer import OcrUnavailable, recognize_many
 
         names = self._preset_names()
         if not names:
@@ -623,15 +623,16 @@ class ProfileDialog(QDialog):
                    "OCR コンポーネントが見つかりません。アプリを再インストールしてください。"
                    "ソースから実行する場合は pip install -r requirements.txt を実行してください。"))
             return
-        path, _ = QFileDialog.getOpenFileName(
-            self, tr("选择分组照片", "Choose a group photo", "グループ表の写真を選択"),
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, tr("选择分组照片（可多选）", "Choose group photos (multi-select)",
+                     "グループ表の写真を選択（複数可）"),
             "", tr("图片 (*.png *.jpg *.jpeg *.bmp);;所有文件 (*)",
                    "Images (*.png *.jpg *.jpeg *.bmp);;All files (*)",
                    "画像 (*.png *.jpg *.jpeg *.bmp);;すべてのファイル (*)"))
-        if not path:
+        if not paths:
             return
         try:
-            lines = recognize(path)
+            lines = recognize_many(paths)
         except OcrUnavailable as exc:
             QMessageBox.warning(self, tr("识别失败", "Recognition failed", "認識に失敗"), str(exc))
             return
