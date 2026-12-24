@@ -64,7 +64,7 @@ rm -rf "$HOME_ISOLATED"
 # 两个原生模块必须存在，否则打出来的包只能只读运行
 for bin in cmd_sign cmd_verify; do
   if [ ! -f "native/$bin" ]; then
-    echo "[x] 缺少 native/$bin，请先运行 native/build_macos.sh"
+    echo "[x] 缺少 native/${bin}，请先运行 native/build_macos.sh"
     exit 1
   fi
 done
@@ -119,7 +119,7 @@ rm -f "$DMG" "$ZIP"
 # DMG 是首选安装包形态：带「拖动到应用程序」背景（需 dmgbuild + Pillow）。
 # 缺少 dmgbuild 时退回普通 DMG；再失败则退回 zip（ditto 保留符号链接与扩展属性）。
 if bash "$ROOT/packaging/macos/build_dmg.sh" "$APP" "$DMG" >/dev/null 2>&1; then
-  echo "  DMG:  $ROOT/$DMG（带拖拽安装背景）"
+  echo "  DMG:  $ROOT/${DMG}（带拖拽安装背景）"
 elif hdiutil create -volname "ClassManageSystem" -srcfolder "$APP" \
         -ov -format UDZO "$DMG" >/dev/null 2>&1; then
   echo "  [!] 未生成拖拽背景（缺少 dmgbuild），退回普通 DMG"
