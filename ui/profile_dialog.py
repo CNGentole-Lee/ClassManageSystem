@@ -602,8 +602,8 @@ class ProfileDialog(QDialog):
 
         全程不写链；采用后仍要用户点「保存」。OCR 依赖随安装包内置，开箱即用。
         """
-        from ocr import ReviewDialog, match_groups, parse_lines, recognizer_available
-        from ocr.recognizer import OcrUnavailable, recognize_many
+        from ocr import ReviewDialog, match_groups_fused, recognizer_available
+        from ocr.recognizer import OcrUnavailable, recognize_pages
 
         names = self._preset_names()
         if not names:
@@ -632,11 +632,11 @@ class ProfileDialog(QDialog):
         if not paths:
             return
         try:
-            lines = recognize_many(paths)
+            pages = recognize_pages(paths)
         except OcrUnavailable as exc:
             QMessageBox.warning(self, tr("识别失败", "Recognition failed", "認識に失敗"), str(exc))
             return
-        result = match_groups(parse_lines(lines), names)
+        result = match_groups_fused(pages, names)
         if not result.groups:
             QMessageBox.information(
                 self, tr("没有识别到分组", "No groups found", "グループが見つかりません"),

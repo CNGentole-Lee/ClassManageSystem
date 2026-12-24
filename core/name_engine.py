@@ -101,10 +101,14 @@ class NameEngine(QObject):
             self.error_occurred.emit(tr("读取文件失败: {e}", "Failed to read file: {e}", "ファイルの読み込みに失敗: {e}", e=e))
             return False
 
-        if not names:
-            self.error_occurred.emit(tr("文件中没有找到任何名字。", "No names found in the file.", "ファイルに名前が見つかりませんでした。"))
-            return False
+        return self.load_names(names)
 
+    def load_names(self, names: list[str]) -> bool:
+        """直接加载一组名字（names.ini 快照 / 表格导入共用）。"""
+        names = [str(x).strip() for x in names if str(x).strip()]
+        if not names:
+            self.error_occurred.emit(tr("名单里没有找到任何名字。", "No names found in the list.", "名簿に名前が見つかりませんでした。"))
+            return False
         self._set_names(names)
         return True
 

@@ -89,7 +89,7 @@ def require_native() -> list:
 # PyInstaller 静态分析看不到，必须 collect_all 显式收集 datas/binaries/hiddenimports。
 from PyInstaller.utils.hooks import collect_all as _collect_all
 _OCR_DATAS, _OCR_BINS, _OCR_HIDDEN = [], [], []
-for _pkg in ("rapidocr", "onnxruntime"):
+for _pkg in ("rapidocr", "onnxruntime", "openpyxl", "xlrd"):
     try:
         _d, _b, _h = _collect_all(_pkg)
     except Exception as _exc:
@@ -98,13 +98,17 @@ for _pkg in ("rapidocr", "onnxruntime"):
             "    Install requirements first: pip install -r requirements.txt")
     _OCR_DATAS += _d; _OCR_BINS += _b; _OCR_HIDDEN += _h
 
+# Apache-2.0 C++ 图像前端（ocr_native/bin/ocr_prep.exe），随包分发
+_OCR_PREP = os.path.join(ROOT, "ocr_native", "bin", "ocr_prep.exe")
+_OCR_PREP_BINS = [(_OCR_PREP, "ocr_native/bin")] if os.path.isfile(_OCR_PREP) else []
+
 
 a = Analysis(
     [os.path.join(ROOT, "main.py")],
     pathex=[ROOT],
     # 原生模块：rules + crypto + chain. Destination "native" keeps the layout
     # the Python bridge expects (_MEIPASS/native/cmd_native.exe).
-    binaries=require_native() + _OCR_BINS,
+    binaries=require_native() + _OCR_BINS + _OCR_PREP_BINS,
     # 程序运行时不读取包内资源：名单文件由老师自己选；配置/日志写在 EXE 旁边，
     # 只读目录则回退到 %APPDATA%\ClassTerminal2411。
     # 随包资源：LICENSE（Apache-2.0 全文）、NOTICE、第三方声明。
@@ -150,6 +154,7 @@ a = Analysis(
         "data.integrity",
         "data.ledger",
         "data.log_store",
+        "data.name_store",
         "data.native_bridge",
         "data.native_manifest",
         "data.sntp",
@@ -161,7 +166,13 @@ a = Analysis(
         "core.name_sources",
         "core.profile_lang",
         "core.profiles",
+        "core.roster_import",
         "core.wipe_service",
+        "ocr.fusion",
+        "ocr.grouping",
+        "ocr.preprocess",
+        "ocr.recognizer",
+        "ocr.review_dialog",
         "infra.crash_log",
         "infra.i18n",
         "infra.paths",

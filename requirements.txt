@@ -5,4 +5,7 @@ cryptography
 # 需要 Python 3.11+；win_amd64 / win_arm64 / macOS arm64 有现成轮子。
 rapidocr>=3.10,<4
 onnxruntime>=1.32,<2
+# 一次导入表格名单（xlsx = openpyxl/MIT，xls = xlrd/BSD-2）
+openpyxl>=3.1,<4
+xlrd>=2.0,<3
 # 中文多音消歧 pypinyin 已 vendor 进 vendor/pypinyin（MIT），无需 pip 安装

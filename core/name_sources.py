@@ -10,9 +10,12 @@
     范围，用时现读文件（名字 Engine 已有 load_names_from_file）。
 
 存储（QSettings，走 backup_store 命名空间以兼容测试隔离）::
-    name_sources       = [{"id":..., "kind":"file"|"range", "label":..., "value":...}, ...]
+    name_sources       = [{"id":..., "kind":"file"|"range"|"stored", "label":..., "value":...}, ...]
     name_source_active = <id>                       # 当前用的名单
     profile_names      = {"<pid>": <source_id>}     # 预设 → 名单绑定
+
+``stored`` 是导入后写进 names.ini 的持久快照（value = names.ini 里的条目 id）：
+即使原文件被移动/删除也能加载，老师看到的标签也是「高二(3)班」这类可读名字。
 
 换名单会触发 Engine._set_names（清历史 / 冷却），但**次数在 C++ 事件链里按
 预设隔离**，不会串；main.py 的 on_names_loaded 会重新 set_names + restore_stats。
@@ -29,7 +32,7 @@ from namepicker import backup_store
 KEY_SOURCES = "name_sources"
 KEY_ACTIVE = "name_source_active"
 KEY_PROFILE = "profile_names"
-MAX_HISTORY = 12
+MAX_HISTORY = 30
 
 
 def _settings():
@@ -82,6 +85,21 @@ def remember_file(filepath: str) -> dict:
             return src
     src = {"id": uuid.uuid4().hex[:12], "kind": "file",
            "label": os.path.basename(path), "value": path}
+    sources.insert(0, src)
+    _save_sources(sources)
+    return src
+
+
+def remember_stored(label: str, names: list[str], source: str = "",
+                    lid: str = "") -> dict:
+    """把导入的名单存进 names.ini 并登记为可切换的来源，返回 source 字典。"""
+    from data import name_store
+    entry = name_store.save_entry(label, names, source=source, lid=lid)
+    sid = "st:" + entry["id"]
+    sources = _sources()
+    sources = [s for s in sources if s.get("id") != sid]
+    src = {"id": sid, "kind": "stored",
+           "label": entry["label"], "value": entry["id"]}
     sources.insert(0, src)
     _save_sources(sources)
     return src
@@ -179,16 +197,23 @@ def source_names(src: dict | None) -> list[str] | None:
     if not src:
         return None
     kind = src.get("kind")
+    if kind == "stored":
+        from data import name_store
+        entry = name_store.get_entry(str(src.get("value", "")))
+        return entry["names"] if entry else None
     if kind == "file":
         path = src.get("value", "")
-        if not path or not os.path.isfile(path):
-            return None
-        try:
-            with open(path, "r", encoding="utf-8") as fh:
-                return [line.strip() for line in fh
-                        if line.strip() and not line.strip().startswith("#")]
-        except OSError:
-            return None
+        if path and os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    return [line.strip() for line in fh
+                            if line.strip() and not line.strip().startswith("#")]
+            except OSError:
+                return None
+        # 原文件被移动/删除：自动回落到 names.ini 里同一路径的快照
+        from data import name_store
+        entry = name_store.find_by_source(path)
+        return entry["names"] if entry else None
     if kind == "range":
         try:
             a, b = str(src.get("value", "")).split("-", 1)
@@ -243,11 +268,17 @@ def load_source(engine, src: dict) -> bool:
     """把一个 source 真正加载到引擎。返回是否成功。"""
     if not src:
         return False
+    if src.get("kind") == "stored":
+        from data import name_store
+        entry = name_store.get_entry(str(src.get("value", "")))
+        return bool(entry and engine.load_names(entry["names"]))
     if src.get("kind") == "file":
         path = src.get("value", "")
-        if not path or not os.path.isfile(path):
-            return False
-        return bool(engine.load_names_from_file(path))
+        if path and os.path.isfile(path):
+            return bool(engine.load_names_from_file(path))
+        from data import name_store
+        entry = name_store.find_by_source(path)
+        return bool(entry and engine.load_names(entry["names"]))
     if src.get("kind") == "range":
         try:
             a, b = str(src.get("value", "")).split("-", 1)

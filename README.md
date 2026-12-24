@@ -211,7 +211,7 @@
 
 ### 管理面板：名单与冷却
 
-- 名单来源：`.txt` 文件（一行一个名字，支持 `#` 注释），或按数字范围生成（默认 1~99）。
+- 名单来源：一次导入 `.txt` / `.csv` / `.xlsx` / `.xls`（自动识别「姓名」列），按名称存进 `names.ini` 持久快照；可保存多份并用字符串标签切换，原文件移动/删除也不会丢名单或静默变成 1~99。也可按数字范围生成（默认 1~99）。
 - 名单列表显示冷却倒计时，冷却中的学生变灰。
 - 抽取历史表、每人冷却时间（1~60 分钟，默认 10）。
 - 开机自启动开关（Windows 写注册表 Run 项；macOS 写 LaunchAgent）。
@@ -313,16 +313,19 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 - 预设窗口里改完点「保存」才写链，误点不会产生事件。
 - **学号模式**：预设里勾选「使用学号模式」并填人数，这个预设就用 1..N 的学号名单，
   切过去自动生效；不勾则沿用绑定的外部名单，其他分组逻辑不变。
-- **OCR 识别分组**（内置功能，5.1 新增，开箱即用）：预设窗口的「OCR 识别分组」按钮从**手写分组
-  照片**里识别名字，与当前名单一一对应：
+- **OCR 识别分组**（内置功能，5.1 新增，开箱即用）：预设窗口的「OCR 识别分组」按钮可**一次
+  多选手写分组照片**，按页序合并组号，与当前名单一一对应：
+  - **C++ 图像前端 + 多 pass 投票**：随包 Apache-2.0 二进制 `ocr_native/bin/ocr_prep`
+    （纯 C++17 标准库）做去横线、局部对比度增强、自适应二值化与 2× 放大；
+    每页生成多份增强图分别识别，按圈号对齐后按名单约束投票，纠正单次手写错字。
   - **名单约束 + 组长优先**：只在当前名单里找对应，先锁定每组组长再分配组员，
-    近似名（如 程明远 / 程明轩）不会串到别的组；实测手写样图 6 组 33 人全对。
+    近似名不会串到别的组；公示里还会标出每组「已匹配 / 手写标注人数」的缺口。
   - **公示不自动关**：识别后弹窗列出每组名单与未识别的人，**不会自动关闭**，
     必须老师当场核对；点「采用」只填入表格，再点「保存」才写链。
   - **失败不硬塞**：识别不出或看不清的人保留「未分组」，并在公示里单独列出。
-  - **离线不上传**：RapidOCR 模型随安装包离线运行，照片不上传任何服务器。
-  - **无需选装**：RapidOCR / onnxruntime 已随主依赖与安装包内置（`requirements.txt`），
-    安装即用。许可与归属见 `THIRD-PARTY-NOTICES.md`。
+  - **离线不上传**：RapidOCR 模型与 C++ 前端均随安装包离线运行，照片不上传任何服务器。
+  - **无需选装**：RapidOCR / onnxruntime / openpyxl / xlrd 已随主依赖与安装包内置
+    （`requirements.txt`），安装即用。许可与归属见 `THIRD-PARTY-NOTICES.md`。
 
 > **升级到 4.0 前请先看一眼这行**：4.0 的链结构与 3.x 不兼容
 > （旧版把组名/分数存在全局，4.0 全部搬进预设）。旧链不会被改写，
@@ -331,7 +334,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 
 ### 管理面板：各项设置
 
-- 「名单来源」：浏览 `.txt` 名单，或按数字范围生成；「重置为学号」恢复默认 1~99。
+- 「名单来源」：一次导入 `.txt/.csv/.xlsx/.xls` 并命名保存到 `names.ini`（可保存多份、按标签切换）；或按数字范围生成；「重置为学号」恢复默认 1~99。
 - 「每人冷却」：1~60 分钟。
 - 「开机自启动」：写入当前用户的自启动项。
 - 「隐藏悬浮球」：临时隐藏/显示悬浮球。
@@ -791,11 +794,13 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 ├── data/                           # 持久化与安全链（无 Qt 控件依赖）
 │   ├── ledger.py / config_store.py / log_store.py / stats_store.py
 │   ├── crypto_utils.py / backup_store.py / atomic.py
+│   ├── name_store.py               # names.ini 多份名单快照（按标签持久化，不依赖原路径）
 │   └── native_bridge.py / native_manifest.py / integrity.py / guard.py / sntp.py
 ├── core/                           # 业务核心（纯逻辑）
 │   ├── name_engine.py              # 抽取：公平加权 / 冷却 / 历史
 │   ├── profiles.py                 # 课堂预设：组数/组名/分数/次数
 │   ├── name_sources.py / profile_lang.py   # 名单绑定 / 预设语言（旁路）
+│   ├── roster_import.py            # 一次导入 TXT / CSV / XLSX / XLS
 │   ├── ja_mode.py / history_model.py / export_import.py / wipe_service.py
 ├── infra/                          # 基础设施（最底层）
 │   ├── i18n.py                     # 三语 tr(zh,en,ja) / both()
@@ -810,9 +815,15 @@ Windows 的安装包由 CI 生成（见 `.github/workflows/build-windows.yml`）
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
 ├── ocr/                            # OCR 智能分组（依赖随包内置，独立包）
-│   ├── recognizer.py               # RapidOCR 封装（内置依赖，延迟加载）
+│   ├── recognizer.py               # RapidOCR 封装（多图 × 多 pass，延迟加载）
+│   ├── preprocess.py               # 调用 C++ 图像前端，生成多份增强图
 │   ├── grouping.py                 # 文本解析 + 名单约束匹配（组长优先）
-│   └── review_dialog.py            # 公示弹窗（不自动关）
+│   ├── fusion.py                   # 多 pass 按圈号对齐 + 名单约束投票
+│   └── review_dialog.py            # 公示弹窗（不自动关，显示每组人数缺口）
+├── ocr_native/                     # Apache-2.0 开源 C++17 图像前端（纯标准库）
+│   ├── src/ocr_prep.cpp            # 去横线 / 局部对比度 / 自适应二值化 / 2× 放大
+│   ├── CMakeLists.txt / build.sh / build.bat
+│   └── bin/                        # 构建产物（CI 现场生成，不入库）
 ├── namepicker/                     # 兼容外观：只保留 __init__.py 把旧路径映射到新包
 │   ├── __init__.py                 # sys.modules 别名，旧 import 照常工作
 │   ├── _init_.md                   # 全项目模块职责说明
@@ -1157,6 +1168,8 @@ cffi（MIT-0）、pycparser（BSD-3-Clause）、原生模块调用的第三方�
 随包许可证全文：`LICENSE`（Apache-2.0）、`vendor/pypinyin/LICENSE.txt`（MIT）、
 `resources/fonts/OFL-LICENSE.txt`（OFL-1.1）、
 `resources/data/UNICODE-LICENSE.txt`（Unicode v3）。
+`ocr_native/` 的 C++ 图像前端同为 Apache-2.0 开源；`openpyxl`（MIT）与 `xlrd`（BSD-2）
+用于一次导入表格名单。
 
 **历史版本：** 3.0.0 之前的版本（含 2.0.0）以 GPL-3.0 发布，收到过那些版本的
 人仍可继续按 GPL-3.0 使用它们（许可证不可收回）；自 **3.0.0** 起改为 Apache-2.0。
@@ -1368,8 +1381,11 @@ teacher stays in full-screen slides and interacts with the app like a remote con
 
 ### Management panel: roster and cooldown
 
-- Name source: a `.txt` file (one name per line, `#` comments supported), or a generated
-  numeric range (1–99 by default).
+- Name source: import `.txt` / `.csv` / `.xlsx` / `.xls` once (the "Name" column is
+  detected automatically) and save it under a readable label in `names.ini`; multiple
+  labelled snapshots can be switched instantly, and moving/deleting the original file
+  never loses the roster or silently falls back to 1–99. A generated numeric range is
+  also available (1–99 by default).
 - The name list shows cooldown countdowns; cooling-down students are greyed out.
 - Draw history table and per-person cooldown (1–60 minutes, default 10).
 - Start-at-login toggle (registry Run key on Windows, LaunchAgent on macOS).
@@ -1485,19 +1501,23 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - **ID mode**: tick "Use ID mode" in the profile window and set a count; that profile
   then uses a numeric 1..N roster, applied automatically when switching to it. Without
   it, the bound external roster is used. Grouping logic is otherwise unchanged.
-- **OCR grouping** (built in, new in 5.1, ready out of the box): the "OCR grouping" button in the profile
-  window recognises names from a **photo of a handwritten group list** and matches them
-  one-to-one against the current roster:
+- **OCR grouping** (built in, new in 5.1, ready out of the box): the "OCR grouping" button
+  in the profile window accepts **multiple handwritten group photos at once**, merges
+  them in page order, and matches names one-to-one against the current roster:
+  - **C++ image front end + multi-pass voting**: the bundled Apache-2.0 binary
+    `ocr_native/bin/ocr_prep` (pure C++17, no third-party libs) removes ruled lines,
+    enhances local contrast, binarises adaptively and upscales 2×; each photo yields
+    several enhanced passes, aligned by circled group numbers and fused by roster-
+    constrained voting to correct single-pass handwriting errors.
   - **Roster-constrained, leader-first matching**: only names in the current roster are
     considered; each group's leader is locked before members are assigned, so similar
-    names (e.g. two students differing by one character) never jump to another group.
-    A real handwriting sample matched all 33 students across 6 groups correctly.
+    names never jump to another group. The review also flags each group's headcount gap.
   - **Review dialog never auto-closes**: it lists every group and anyone not recognised;
     a teacher must review it. "Adopt" only fills the form — press Save to persist.
   - **No forced assignment**: unrecognised people stay ungrouped and are listed separately.
-  - **Fully offline**: RapidOCR models run locally; photos are never uploaded.
-  - **No extra install**: RapidOCR / onnxruntime ship with the normal requirements and
-    installers (`requirements.txt`). See `THIRD-PARTY-NOTICES.md`.
+  - **Fully offline**: RapidOCR models and the C++ front end run locally; photos are never uploaded.
+  - **No extra install**: RapidOCR / onnxruntime / openpyxl / xlrd ship with the normal
+    requirements and installers (`requirements.txt`). See `THIRD-PARTY-NOTICES.md`.
 
 > **Read this before upgrading to 4.0**: the 4.0 chain is not compatible with 3.x
 > (3.x kept names and scores globally; 4.0 moves all of it into profiles). The old chain is
@@ -1507,8 +1527,8 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 
 ### Management panel: settings
 
-- "Name source": browse a `.txt` list or generate a numeric range; "Reset to IDs"
-  restores 1–99.
+- "Name source": import `.txt/.csv/.xlsx/.xls` with a label into `names.ini` (multiple
+  saved lists), or generate a numeric range; "Reset to IDs" restores 1–99.
 - "Cooldown": 1–60 minutes.
 - "Start at login": writes an auto-start entry for the current user.
 - "Hide ball": temporarily hide or show the ball.
@@ -2027,11 +2047,13 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 ├── data/                           # persistence + security chain (no Qt widgets)
 │   ├── ledger.py / config_store.py / log_store.py / stats_store.py
 │   ├── crypto_utils.py / backup_store.py / atomic.py
+│   ├── name_store.py               # names.ini labelled roster snapshots (path-independent)
 │   └── native_bridge.py / native_manifest.py / integrity.py / guard.py / sntp.py
 ├── core/                           # business core (pure logic)
 │   ├── name_engine.py              # drawing: fair weighting / cooldowns / history
 │   ├── profiles.py                 # classroom profiles: counts/names/scores
 │   ├── name_sources.py / profile_lang.py   # roster binding / per-profile language (sidecar)
+│   ├── roster_import.py            # one-shot TXT / CSV / XLSX / XLS import
 │   ├── ja_mode.py / history_model.py / export_import.py / wipe_service.py
 ├── infra/                          # infrastructure (lowest layer)
 │   ├── i18n.py                     # trilingual tr(zh,en,ja) / both()
@@ -2046,9 +2068,15 @@ tests → PyInstaller onedir → Inno Setup → upload installer and portable zi
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
 ├── ocr/                            # OCR grouping (dependencies bundled, standalone)
-│   ├── recognizer.py               # RapidOCR wrapper (bundled, lazy-loaded)
+│   ├── recognizer.py               # RapidOCR wrapper (multi-page x multi-pass, lazy-loaded)
+│   ├── preprocess.py               # invokes the C++ image front end
 │   ├── grouping.py                 # text parsing + roster-constrained matching (leader first)
-│   └── review_dialog.py            # review dialog (never auto-closes)
+│   ├── fusion.py                   # circled-number alignment + multi-pass voting
+│   └── review_dialog.py            # review dialog (never auto-closes, shows headcount gap)
+├── ocr_native/                     # Apache-2.0 open-source C++17 image front end
+│   ├── src/ocr_prep.cpp            # de-rule / local contrast / adaptive binarise / 2x
+│   ├── CMakeLists.txt / build.sh / build.bat
+│   └── bin/                        # build output (generated in CI, not committed)
 ├── namepicker/                     # compatibility shim: old paths mapped to the new packages
 │   ├── __init__.py                 # sys.modules aliases, old imports keep working
 │   ├── _init_.md                   # full module responsibility guide
@@ -2459,6 +2487,8 @@ See [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) for the full list; bundle
 licence texts: `LICENSE` (Apache-2.0), `vendor/pypinyin/LICENSE.txt` (MIT),
 `resources/fonts/OFL-LICENSE.txt` (OFL-1.1),
 `resources/data/UNICODE-LICENSE.txt` (Unicode v3).
+The `ocr_native/` C++ image front end is open source under Apache-2.0; `openpyxl` (MIT)
+and `xlrd` (BSD-2) handle one-shot spreadsheet roster import.
 
 **Historical versions:** versions before 3.0.0 (including 2.0.0) were released under
 GPL-3.0; anyone who received those versions may keep using them under GPL-3.0 (licenses

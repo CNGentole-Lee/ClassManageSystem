@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QPushButton, QLabel, QLineEdit, QFileDialog,
     QListWidget, QListWidgetItem, QTableView,
     QSpinBox, QGroupBox, QSplitter, QHeaderView,
-    QSystemTrayIcon, QMenu, QMessageBox,
+    QSystemTrayIcon, QMenu, QMessageBox, QInputDialog,
     QApplication, QAbstractItemView, QCheckBox, QComboBox,
 )
 
@@ -107,7 +107,7 @@ class MainWindow(QMainWindow):
         file_row = QHBoxLayout()
         self._file_path_edit = QLineEdit()
         self._file_path_edit.setReadOnly(True)
-        self._file_path_edit.setPlaceholderText(tr("选择名单文件 (.txt)...", "Choose a name list (.txt)...", "名簿ファイルを選択 (.txt)..."))
+        self._file_path_edit.setPlaceholderText(tr("导入名单 (.txt/.csv/.xlsx/.xls)...", "Import a name list (.txt/.csv/.xlsx/.xls)...", "名簿をインポート (.txt/.csv/.xlsx/.xls)..."))
 
         self._browse_btn = PressScaleButton(tr("浏览...", "Browse...", "参照..."))
         self._browse_btn.clicked.connect(self._browse_file)
@@ -158,9 +158,10 @@ class MainWindow(QMainWindow):
         self._saved_combo.currentIndexChanged.connect(self._on_saved_source_changed)
         saved_row.addWidget(self._saved_combo, 1)
         self._saved_combo.setToolTip(
-            tr("导入过的名单都在这里，选一个立即切换（不用重新导入）。",
-               "Lists you imported are kept here; pick one to switch instantly.",
-               "インポート済みの名簿がここに残ります。選ぶと即座に切り替わります。"))
+            tr("导入过的名单都会按名称持久保存（names.ini），原文件移动后也能一键切回。",
+               "Imported lists are kept by name in names.ini; they still work even if "
+               "the original file is moved.",
+               "インポート済みの名簿は names.ini に名前付きで保存され、元ファイルが移動しても切り替えられます。"))
         source_layout.addLayout(saved_row)
 
         main_layout.addWidget(self._source_group)
@@ -312,7 +313,8 @@ class MainWindow(QMainWindow):
         self._source_group.setTitle(tr("名单来源", "Name source", "名簿の出所"))
         self._file_label.setText(tr("文件:", "File:", "ファイル:"))
         self._file_path_edit.setPlaceholderText(
-            tr("选择名单文件 (.txt)...", "Choose a name list (.txt)...", "名簿ファイルを選択 (.txt)..."))
+            tr("导入名单 (.txt/.csv/.xlsx/.xls)...", "Import a name list (.txt/.csv/.xlsx/.xls)...",
+               "名簿をインポート (.txt/.csv/.xlsx/.xls)..."))
         self._browse_btn.setText(tr("浏览...", "Browse...", "参照..."))
         self._range_label_from.setText(tr("人数范围: 从", "Range: from", "人数の範囲: "))
         self._range_label_to.setText(tr("到", "to", "～"))
@@ -324,9 +326,10 @@ class MainWindow(QMainWindow):
             tr("重置为默认 1-99 数字学号名单", "Reset to the default 1-99 numeric list", "既定の 1～99 の学籍番号名簿にリセット"))
         self._saved_label.setText(tr("已存名单:", "Saved lists:", "保存済み名簿:"))
         self._saved_combo.setToolTip(
-            tr("导入过的名单都在这里，选一个立即切换（不用重新导入）。",
-               "Lists you imported are kept here; pick one to switch instantly.",
-               "インポート済みの名簿がここに残ります。選ぶと即座に切り替わります。"))
+            tr("导入过的名单都会按名称持久保存（names.ini），原文件移动后也能一键切回。",
+               "Imported lists are kept by name in names.ini; they still work even if "
+               "the original file is moved.",
+               "インポート済みの名簿は names.ini に名前付きで保存され、元ファイルが移動しても切り替えられます。"))
         self._name_group.setTitle(tr("名单列表（灰色=冷却中）", "Names (grey = cooling down)", "名簿一覧（灰色 = クールダウン中）"))
         self._hist_group.setTitle(tr("抽取历史", "Draw history", "抽選履歴"))
         self._history_model.set_headers(
@@ -583,10 +586,18 @@ class MainWindow(QMainWindow):
             return
         if NS.load_source(self._engine, src):
             NS.set_active_source(sid)
-            self._file_path_edit.setText(
-                src.get("value", "") if src.get("kind") == "file" else "")
-            self._range_start.setValue(int(src.get("value", "1-99").split("-")[0]))
-            self._range_end.setValue(int(src.get("value", "1-99").split("-")[1]))
+            kind = src.get("kind")
+            if kind == "stored":
+                self._file_path_edit.setText(
+                    tr("{n}（内置名单）", "{n} (saved copy)", "{n}（保存済み名簿）",
+                       n=src.get("label", "")))
+            elif kind == "range":
+                self._file_path_edit.clear()
+                parts = str(src.get("value", "1-99")).split("-", 1)
+                self._range_start.setValue(int(parts[0]))
+                self._range_end.setValue(int(parts[1]))
+            else:
+                self._file_path_edit.setText(src.get("value", ""))
         else:
             QMessageBox.warning(
                 self, tr("提示", "Notice", "お知らせ"),
@@ -595,20 +606,48 @@ class MainWindow(QMainWindow):
                    "この名簿は元の場所にありません。再度インポートしてください。"))
 
     def _browse_file(self) -> None:
+        """一次导入名单（txt/csv/xlsx/xls）→ 写入 names.ini 持久快照。
+
+        以后不需要保留原文件：名单内容已经在 names.ini 里，老师可以用
+        「高二(3)班」这样的名字认出它是哪一份，移动/删除源文件也不会
+        再静默回退到 1-99。
+        """
+        from core import roster_import
+        from namepicker import name_sources as NS
+
         last_dir = self._settings.value("last_dir", "")
         filepath, _ = QFileDialog.getOpenFileName(
-            self, tr("选择名单文件", "Choose a name list", "名簿ファイルを選択"), last_dir,
-            tr("文本文件 (*.txt);;所有文件 (*)", "Text files (*.txt);;All files (*)", "テキストファイル (*.txt);;すべてのファイル (*)")
-        )
-        if filepath:
-            self._file_path_edit.setText(filepath)
-            self._settings.setValue("last_file", filepath)
-            self._settings.setValue("last_dir", os.path.dirname(filepath))
-            if self._engine.load_names_from_file(filepath):
-                from namepicker import name_sources as NS
-                src = NS.remember_file(filepath)
-                NS.set_active_source(src["id"])
-                self.refresh_saved_sources(src["id"])
+            self, tr("导入名单（一次导入即可）", "Import a name list", "名簿をインポート"),
+            last_dir,
+            tr("名单文件 (*.txt *.csv *.xlsx *.xls);;文本文件 (*.txt *.csv);;Excel 表格 (*.xlsx *.xls);;所有文件 (*)",
+               "Name lists (*.txt *.csv *.xlsx *.xls);;Text (*.txt *.csv);;Excel (*.xlsx *.xls);;All files (*)",
+               "名簿ファイル (*.txt *.csv *.xlsx *.xls);;テキスト (*.txt *.csv);;Excel (*.xlsx *.xls);;すべてのファイル (*)"))
+        if not filepath:
+            return
+        try:
+            names = roster_import.import_roster(filepath)
+        except roster_import.RosterImportError as exc:
+            QMessageBox.warning(self, tr("导入失败", "Import failed", "インポート失敗"), str(exc))
+            return
+        label, ok = QInputDialog.getText(
+            self, tr("给这份名单起个名字", "Name this list", "名簿に名前を付ける"),
+            tr("用什么名字标识这份名单？（以后在「已存名单」里显示）",
+               "What should this list be called? (shown in Saved lists)",
+               "この名簿を何と呼びますか？（「保存済み名簿」に表示されます）"),
+            text=roster_import.default_label(filepath))
+        if not ok:
+            return
+        label = label.strip() or roster_import.default_label(filepath)
+        src = NS.remember_stored(label, names, source=filepath)
+        NS.set_active_source(src["id"])
+        self._engine.load_names(names)
+        self._file_path_edit.setText(
+            tr("{n}（{c} 人 · 已保存）", "{n} ({c} · saved)", "{n}（{c} 名・保存済み）",
+               n=label, c=len(names)))
+        self._settings.setValue("last_stored", src["id"])
+        self._settings.setValue("last_file", filepath)
+        self._settings.setValue("last_dir", os.path.dirname(filepath))
+        self.refresh_saved_sources(src["id"])
 
     def _on_generate_range(self) -> None:
         """Generate a numeric name list from the range spinboxes."""
@@ -1041,10 +1080,18 @@ class MainWindow(QMainWindow):
         self._cooldown_spin.setValue(cooldown)
         self._engine.set_cooldown(cooldown)
 
-        last_file = self._settings.value("last_file", "")
-        if last_file and os.path.isfile(last_file):
-            self._file_path_edit.setText(last_file)
-            self._engine.load_names_from_file(last_file)
+        from namepicker import name_sources as NS
+        sid = NS.active_source_id() or str(self._settings.value("last_stored", "") or "")
+        src = NS.get_source(sid) if sid else None
+        if src and NS.load_source(self._engine, src):
+            self._file_path_edit.setText(
+                tr("{n}（内置名单）", "{n} (saved copy)", "{n}（保存済み名簿）",
+                   n=src.get("label", "")))
+        else:
+            last_file = self._settings.value("last_file", "")
+            if last_file and os.path.isfile(last_file):
+                self._file_path_edit.setText(last_file)
+                self._engine.load_names_from_file(last_file)
 
         # 已存名单下拉（记忆列表）
         self.refresh_saved_sources()

@@ -142,6 +142,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller pyflakes
 
+      - name: Build OCR image preprocessor (Apache-2.0 C++17)
+        run: cd ocr_native && ./build.sh
+
       - name: Verify native modules and the manifest
         run: |
           python - <<'PY'

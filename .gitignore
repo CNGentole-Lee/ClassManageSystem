@@ -317,6 +317,13 @@ build-info.txt
 /*.txt
 !/names.txt
 !/requirements.txt
+# names.ini 存真实学生名单快照（本地私有数据），绝不入仓库
+names.ini
+names.ini.tmp
+# ocr_native 的编译产物（各平台在 CI 现场用 CMake/build.sh 生成）
+/ocr_native/bin/ocr_prep
+/ocr_native/bin/ocr_prep.exe
+/ocr_native/_cmake/
 
 # 广告素材与生成脚本：本地保留，不入库
 marketing/

@@ -92,16 +92,15 @@ class GroupedResult:
         return 0
 
 
-def parse_lines(lines: list[GroupLine]) -> list[list[str]]:
-    """把 OCR 文本行切成若干组；每组是一个原始文本行列表。
+def parse_numbered_groups(lines: list[GroupLine]) -> dict[int, list[str]]:
+    """切组并用圈号（①-⑳）做组号；多 pass / 多图对齐时不受漏检错位影响。
 
-    组头判定：行首是圈号/数字组号，或含「(组长)」「（组长）」等标记。
+    没有圈号或圈号重复时，按出现顺序分配下一个可用组号。
     组头之前的内容（如「化学小组：」、日期水印）忽略。
-    多图合并后的行带页码 y 偏移，因此按 y 排序即「页序 → 页内行序」。
     """
     rows = sorted(lines, key=lambda ln: (round(ln.y / 24), ln.x))
-    groups: list[list[str]] = []
-    current: list[str] | None = None
+    groups: dict[int, list[str]] = {}
+    current: int | None = None
     for ln in rows:
         text = (ln.text or "").strip()
         if not text:
@@ -113,18 +112,24 @@ def parse_lines(lines: list[GroupLine]) -> list[list[str]]:
             continue
         # 圈号（①-⑳）出现在行首一律是组头，不管后面跟"组长"还是直接跟名字
         # （样图里「⑤陶文.（组水）」的"组长"就被 OCR 误成"组水"）。
-        head = (bool(re.match(r"^\s*[①-⑳]", text))
+        circled = re.match(r"^\s*([①-⑳])", text)
+        head = (bool(circled)
                 or bool(_MARK_RE.match(text))
                 or bool(re.search(r"[（(]\s*组[长水米光炎衣为兄元木人关]\s*[）)]", text)))
         if head:
-            if current is not None:
-                groups.append(current)
-            current = [text]
+            gi = (_CIRCLED.index(circled.group(1)) + 1) if circled else None
+            if gi is None or gi in groups:
+                gi = max(groups, default=0) + 1
+            groups[gi] = [text]
+            current = gi
         elif current is not None:
-            current.append(text)
-    if current is not None:
-        groups.append(current)
+            groups[current].append(text)
     return groups
+
+
+def parse_lines(lines: list[GroupLine]) -> list[list[str]]:
+    """把 OCR 文本行切成若干组；每组是一个原始文本行列表（按出现顺序）。"""
+    return list(parse_numbered_groups(lines).values())
 
 
 def _candidates(text: str) -> list[str]:

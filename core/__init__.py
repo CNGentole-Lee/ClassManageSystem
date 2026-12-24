@@ -14,6 +14,7 @@ __all__ = [
     "ja_mode",
     "name_engine",
     "name_sources",
+    "roster_import",
     "profile_lang",
     "profiles",
     "wipe_service",

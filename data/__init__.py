@@ -17,6 +17,7 @@ __all__ = [
     "integrity",
     "ledger",
     "log_store",
+    "name_store",
     "native_bridge",
     "native_manifest",
     "sntp",

@@ -122,6 +122,27 @@ following third-party components, each retaining its own license and copyright.
 - 主页 / Homepage: https://github.com/microsoft/onnxruntime
 - 说明：RapidOCR 的推理后端，随程序一起打包分发。
 
+### openpyxl
+
+- 许可证 / License: **MIT**
+- 版权 / Copyright: Eric Gazoni, Charlie Clark and contributors
+- 主页 / Homepage: https://openpyxl.readthedocs.io/
+- 说明：一次导入 `.xlsx` 名单表格，随程序打包。
+
+### xlrd
+
+- 版本 / Version: 2.0.x
+- 许可证 / License: **BSD-2-Clause**
+- 版权 / Copyright: Stephen John Machin and contributors
+- 主页 / Homepage: https://github.com/python-excel/xlrd
+- 说明：一次导入旧版 `.xls` 名单表格，随程序打包。
+
+### ocr_native / ocr_prep（本项目自有代码）
+
+- 许可证 / License: **Apache-2.0**（与本项目主许可证一致）
+- 说明：`ocr_native/src/ocr_prep.cpp` 是本项目自研的 C++17 图像前端，纯标准库实现，
+  去横线、局部对比度增强、自适应二值化与多 pass 输出；源码开源，随包仅发布编译产物。
+
 ---
 
 ## 随包数据 / Bundled data（非代码，但随程序分发）

@@ -49,10 +49,12 @@ _MODULE_LAYER: dict[str, str] = {
     # data
     "atomic": "data", "backup_store": "data", "config_store": "data", "crypto_utils": "data",
     "guard": "data", "integrity": "data", "ledger": "data", "log_store": "data",
-    "native_bridge": "data", "native_manifest": "data", "sntp": "data", "stats_store": "data",
+    "name_store": "data", "native_bridge": "data", "native_manifest": "data",
+    "sntp": "data", "stats_store": "data",
     # core
     "export_import": "core", "history_model": "core", "ja_mode": "core", "name_engine": "core",
-    "name_sources": "core", "profile_lang": "core", "profiles": "core", "wipe_service": "core",
+    "name_sources": "core", "profile_lang": "core", "profiles": "core", "roster_import": "core",
+    "wipe_service": "core",
     # infra
     "crash_log": "infra", "i18n": "infra", "paths": "infra", "restart": "infra",
     "single_instance": "infra", "startup_log": "infra", "updater": "infra",
@@ -70,11 +72,12 @@ _ORDER = [
     # 叶子：不 import 任何 namepicker 模块
     "atomic", "backup_store", "crash_log", "dialogs", "export_import", "genie",
     "glyph_cache", "history_model", "macos_window", "native_bridge", "native_manifest",
-    "single_instance", "sntp", "updater", "widgets", "legacy_dialog",
+    "roster_import", "single_instance", "sntp", "updater", "widgets", "legacy_dialog",
     # 基础设施
     "paths", "i18n", "startup_log", "restart",
     # 数据层
-    "crypto_utils", "log_store", "config_store", "stats_store", "integrity", "guard", "ledger",
+    "crypto_utils", "log_store", "config_store", "name_store", "stats_store",
+    "integrity", "guard", "ledger",
     # 核心层
     "profiles", "profile_lang", "name_sources", "ja_mode", "name_engine", "wipe_service",
     # 界面层（放最后，它们 import 前面所有层）

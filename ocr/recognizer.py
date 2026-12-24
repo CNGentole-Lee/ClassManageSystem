@@ -106,3 +106,37 @@ def recognize_many(image_paths: list[str]) -> list[GroupLine]:
             merged.append(GroupLine(ln.text, y=ln.y + page * _PAGE_GAP,
                                     x=ln.x, score=ln.score))
     return merged
+
+
+def recognize_pages(image_paths: list[str]) -> list[list[list[GroupLine]]]:
+    """多图 × 多 pass 识别：返回 pages[页][pass] = GroupLine 列表。
+
+    C++ 图像前端（ocr_native/bin/ocr_prep）生成去横线 / 自适应二值化 / 保真
+    增强三份图；二进制缺失时退化为只识别原图。所有 pass 共用同一个模型实例。
+    """
+    from . import preprocess
+    import shutil
+    import tempfile
+
+    paths = [p for p in (image_paths or []) if p]
+    if not paths:
+        raise OcrUnavailable("没有选择图片")
+    engine = _get_engine()
+    pages: list[list[list[GroupLine]]] = []
+    for page, path in enumerate(paths):
+        work = tempfile.mkdtemp(prefix="cm_ocr_pages_")
+        try:
+            enhanced = preprocess.prepare(path, work)
+            passes = [path] + enhanced
+            page_out = []
+            for img in passes:
+                lines = _recognize_one(engine, img)
+                page_out.append([
+                    GroupLine(ln.text, y=ln.y + page * _PAGE_GAP,
+                              x=ln.x, score=ln.score)
+                    for ln in lines
+                ])
+            pages.append(page_out)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+    return pages

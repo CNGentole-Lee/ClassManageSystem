@@ -104,6 +104,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: Build OCR image preprocessor (Apache-2.0 C++17)
+        run: |
+          cmake -S ocr_native -B ocr_native/_cmake
+          cmake --build ocr_native/_cmake --config Release
+          if (-not (Test-Path "ocr_native\bin\ocr_prep.exe")) { throw "ocr_prep.exe 编译失败" }
+
       - name: Verify native modules are present
         shell: pwsh
         run: |

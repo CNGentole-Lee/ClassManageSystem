@@ -11,11 +11,13 @@
 
 | 包 | 职责 | 模块 |
 |---|---|---|
-| `data/` | 持久化与安全链（事件链、配置、日志、次数、加密、原生桥接） | `ledger` `config_store` `log_store` `stats_store` `crypto_utils` `backup_store` `atomic` `native_bridge` `native_manifest` `integrity` `guard` `sntp` |
-| `core/` | 业务核心，纯逻辑（名单、公平抽取、预设分组、名单来源、日语模式、导出导入） | `name_engine` `profiles` `name_sources` `profile_lang` `ja_mode` `history_model` `export_import` `wipe_service` |
+| `data/` | 持久化与安全链（事件链、配置、日志、次数、names.ini 名单快照、加密、原生桥接） | `ledger` `config_store` `log_store` `stats_store` `name_store` `crypto_utils` `backup_store` `atomic` `native_bridge` `native_manifest` `integrity` `guard` `sntp` |
+| `core/` | 业务核心，纯逻辑（名单、公平抽取、预设分组、名单来源、表格导入、日语模式、导出导入） | `name_engine` `profiles` `name_sources` `roster_import` `profile_lang` `ja_mode` `history_model` `export_import` `wipe_service` |
 | `infra/` | 基础设施（三语文案、日志、单实例、重启、更新、路径定位） | `i18n` `crash_log` `startup_log` `single_instance` `restart` `updater` `paths` |
 | `ui/` | 界面层（主窗口、积分面板、预设窗口、抽签弹窗、悬浮球、关于、主题、日语三行名、平台窗口） | `main_window` `points_window` `profile_dialog` `draw_popup` `floating_ball` `about_dialog` `dialogs` `widgets` `legacy_dialog` `wipe_dialog` `theme` `anim` `glyph_cache` `ja_name` `genie` `macos_window` `win_window` |
 | `namepicker/` | **兼容外观**：只保留 `__init__.py`、`_init_.md`（本文件）与 `native_backup/` 数据 | 无新增模块 |
+
+**独立顶层包（不属于 namepicker 兼容层）**：`ocr/`（`recognizer` `preprocess` `grouping` `fusion` `review_dialog`）负责多图多 pass 手写分组识别与公示；`ocr_native/` 是 Apache-2.0 开源 C++17 图像前端（`src/ocr_prep.cpp`），只发布构建产物随包分发。
 
 **依赖方向**：`ui → core → data → infra`（`infra` 最底层，不依赖其它层）。
 `data/config_store` 依赖 `core/profiles` 是历史遗留的反向引用，通过兼容层解析，不构成循环。

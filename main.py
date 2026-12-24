@@ -898,16 +898,52 @@ def main():
     # 更新检查：窗口出来之后再查，失败静默（学校网络常访问不到 CDN）
     _start_update_check(main_win)
 
-    # --- Auto-load last file (or default to 1-99 on first run) ---
+    # --- Auto-load roster: names.ini snapshot first, never silently fall back to 1-99 ---
+    # 以前只记 last_file 路径，文件一移动就静默生成 1-99。现在优先按名单标签
+    # 从 names.ini 读回快照；找不到才逐级回落，并把原因明确显示给老师。
+    from namepicker import name_sources as NS
+    from data import name_store
     settings = QSettings("NamePicker", "Config")
-    last_file = settings.value("last_file", "")
-    if last_file and os.path.isfile(last_file):
-        engine.load_names_from_file(last_file)
+    loaded = False
+    sid = NS.active_source_id() or str(settings.value("last_stored", "") or "")
+    if sid:
+        src = NS.get_source(sid)
+        if src and NS.load_source(engine, src):
+            loaded = True
+    if not loaded:
+        last_file = str(settings.value("last_file", "") or "")
+        if last_file and os.path.isfile(last_file):
+            loaded = bool(engine.load_names_from_file(last_file))
+        if not loaded and last_file:
+            snap = name_store.find_by_source(last_file)
+            if snap:
+                loaded = engine.load_names(snap["names"])
+                main_win.statusBar().showMessage(
+                    tr("原名单文件已移动，已自动使用内置副本「{n}」（{c} 人）。",
+                       "The original list was moved; using the saved copy \"{n}\" ({c}).",
+                       "元の名簿ファイルが移動されたため、保存済みコピー「{n}」（{c} 名）を使用します。",
+                       n=snap["label"], c=snap["count"]), 10000)
+        if not loaded:
+            entries = name_store.list_entries()
+            if entries:
+                entry = name_store.get_entry(entries[0]["id"])
+                if entry and engine.load_names(entry["names"]):
+                    loaded = True
+                    main_win.statusBar().showMessage(
+                        tr("已加载保存的名单「{n}」（{c} 人）。",
+                           "Loaded saved list \"{n}\" ({c}).",
+                           "保存済み名簿「{n}」（{c} 名）を読み込みました。",
+                           n=entry["label"], c=entry["count"]), 6000)
+    if loaded:
         popup.set_name_pool(engine.get_names())
     elif not engine.get_names():
-        # First run with no saved file: default to numbers 1-99
+        # 只有真正全新安装（从未导入过任何名单）才用默认 1-99，并明确告知
         engine.generate_number_list(1, 99)
         popup.set_name_pool(engine.get_names())
+        main_win.statusBar().showMessage(
+            tr("首次使用：当前为默认 1-99 学号名单，请点「浏览...」导入花名册。",
+               "First run: default 1-99 numeric list. Click Browse to import your roster.",
+               "初回起動：既定の 1～99 です。「参照...」から名簿をインポートしてください。"), 10000)
 
     # --- Run ---
     exit_code = app.exec()
