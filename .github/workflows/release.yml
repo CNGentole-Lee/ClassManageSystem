@@ -410,7 +410,7 @@ jobs:
           # macos_source=manual 时绝不上传 macOS 资产，避免覆盖本地已上传的 ad-hoc dmg
           if [ "${{ steps.runs.outputs.macos_source }}" = "manual" ]; then
             mapfile -t files < <(find artifacts -maxdepth 2 -type f \
-              \( -name '*.exe' -o -name 'version.json' \) | sort)
+              \( -name '*.exe' -o -name '*portable.zip' -o -name 'version.json' \) | sort)
           else
             mapfile -t files < <(find artifacts -maxdepth 2 -type f \
               \( -name '*.exe' -o -name '*.zip' -o -name '*.dmg' -o -name 'version.json' \) | sort)
