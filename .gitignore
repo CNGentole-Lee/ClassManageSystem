@@ -327,6 +327,13 @@ names.ini.tmp
 /ocr_native/bin/ocr_prep_test.exe
 /ocr_native/_cmake/
 
+# ocr_mnn 的编译产物与随包模型（模型与字典由构建脚本下载，不入库）
+/ocr_mnn/bin/
+/ocr_mnn/model/
+/ocr_mnn/lib/
+/ocr_mnn/build_zig/
+/ocr_mnn/_cmake/
+
 # 广告素材与生成脚本：本地保留，不入库
 marketing/
 tools/make_ads.py

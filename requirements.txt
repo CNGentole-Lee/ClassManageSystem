@@ -1,10 +1,7 @@
 PySide6
 cryptography
-# OCR 智能分组（内置功能，随程序一起打包；开箱即用，不再需要单独选装）
-# RapidOCR 3.x（Apache-2.0，代码与随包 PP-OCRv6 模型均 Apache-2.0）+ onnxruntime 推理后端（MIT）。
-# 需要 Python 3.11+；win_amd64 / win_arm64 / macOS arm64 有现成轮子。
-rapidocr>=3.10,<4
-onnxruntime>=1.32,<2
+# OCR 智能分组使用随程序打包的原生 C++ 组件 ocr_mnn（MNN + PP-OCRv4 rec int8），
+# 不需要 Python 侧的 rapidocr / onnxruntime / numpy / cv2，进程峰值 RSS 约 30 MiB。
 # 一次导入表格名单（xlsx = openpyxl/MIT，xls = xlrd/BSD-2）
 openpyxl>=3.1,<4
 xlrd>=2.0,<3

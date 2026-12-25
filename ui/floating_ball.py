@@ -67,7 +67,7 @@ def force_topmost(widget: QWidget) -> None:
     macOS 的全屏覆盖依赖应用激活策略（accessory），见模块顶部说明。
     """
     if sys.platform == "darwin":
-        macos_window.make_overlay(widget)
+        macos_window.bring_to_front(widget, macos_window.BALL_LEVEL)
         return
 
     if _SetWindowPos is None:
@@ -175,6 +175,8 @@ class FloatingBall(QWidget):
         self._position_at_right_edge()
 
         QTimer.singleShot(100, lambda: force_topmost(self))
+        # Space 切换 / PPT 进入全屏时 NSWindow 属性可能被重置，持续保活
+        macos_window.install_overlay_keeper(self)
 
     # --- 事件 ---
 

@@ -216,8 +216,8 @@ DEPENDENCIES = [
     ("cffi", "2.x", "MIT-0", ""),
     ("pycparser", "3.x", "BSD-3-Clause", ""),
     ("pypinyin", "0.55.0", "MIT", "vendored"),
-    ("RapidOCR", "3.10.x", "Apache-2.0", "bundled-ocr"),
-    ("onnxruntime", "1.32.x", "MIT", "bundled-ocr"),
+    ("MNN", "3.6.0", "Apache-2.0", "bundled-ocr"),
+    ("PP-OCRv4 rec int8", "v4", "Apache-2.0", "bundled-ocr"),
     ("libsodium", "static", "ISC", "native-only"),
     ("Python", "3.14.x", "PSF-2.0", "bundled"),
 ]

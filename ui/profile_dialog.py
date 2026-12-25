@@ -37,6 +37,10 @@ class ProfileDialog(QDialog):
 
     def __init__(self, store, name_supplier=None, parent=None):
         super().__init__(parent)
+        # macOS 的 _DialogRaiser 会把所有 QDialog 抬到 level 26 + 全 Space 浮层，
+        # 大窗口（预设）这样会永远盖住 PPT / 其它应用，看起来像「阻塞所有窗口」。
+        # 只有它弹出来的小确认框（QMessageBox/QInputDialog）才需要抬升。
+        self.setProperty("cmd_skip_raise", True)
         self._store = store
         self._names_supplier = name_supplier or (lambda: [])
         self._current_id = 0
@@ -602,8 +606,7 @@ class ProfileDialog(QDialog):
 
         全程不写链；采用后仍要用户点「保存」。OCR 依赖随安装包内置，开箱即用。
         """
-        from ocr import ReviewDialog, match_groups_fused_ex, recognizer_available
-        from ocr.recognizer import OcrUnavailable, recognize_pages_ex
+        from ocr import OcrUnavailable, ReviewDialog, recognize_groups, recognizer_available
 
         names = self._preset_names()
         if not names:
@@ -617,11 +620,11 @@ class ProfileDialog(QDialog):
         if not recognizer_available():
             QMessageBox.warning(
                 self, tr("OCR 不可用", "OCR unavailable", "OCR を利用できません"),
-                tr("OCR 组件缺失。请重新安装程序；从源码运行请执行 pip install -r requirements.txt。",
-                   "OCR components are missing. Reinstall the app; when running from source, "
-                   "run pip install -r requirements.txt.",
-                   "OCR コンポーネントが見つかりません。アプリを再インストールしてください。"
-                   "ソースから実行する場合は pip install -r requirements.txt を実行してください。"))
+                tr("轻量 OCR 原生组件缺失（ocr_mnn）。请重新安装程序，或从源码构建 ocr_mnn。",
+                   "The bundled native OCR component (ocr_mnn) is missing. "
+                   "Reinstall the app, or build ocr_mnn from source.",
+                   "軽量 OCR ネイティブ成分（ocr_mnn）が見つかりません。アプリを再インストールするか、"
+                   "ソースから ocr_mnn をビルドしてください。"))
             return
         paths, _ = QFileDialog.getOpenFileNames(
             self, tr("选择分组照片（可多选）", "Choose group photos (multi-select)",
@@ -632,11 +635,10 @@ class ProfileDialog(QDialog):
         if not paths:
             return
         try:
-            pages, ctc_hits = recognize_pages_ex(paths, names)
+            result = recognize_groups(paths, names)
         except OcrUnavailable as exc:
             QMessageBox.warning(self, tr("识别失败", "Recognition failed", "認識に失敗"), str(exc))
             return
-        result = match_groups_fused_ex(pages, names, ctc_hits)
         if not result.groups:
             QMessageBox.information(
                 self, tr("没有识别到分组", "No groups found", "グループが見つかりません"),

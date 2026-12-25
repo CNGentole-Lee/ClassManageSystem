@@ -36,10 +36,14 @@ NS_FULL_SCREEN_AUXILIARY = 1 << 8
 NS_STATUS_WINDOW_LEVEL = 25      # 状态栏层级：高于普通窗口与全屏窗口
 NS_SCREEN_SAVER_LEVEL = 1000     # 屏保层级：更高，代价是会盖住菜单栏
 
-#: 浮层默认层级。25 已实测可进入全屏 Space；如需更强可改 1000。
-DEFAULT_LEVEL = NS_STATUS_WINDOW_LEVEL
+#: 浮层默认层级。25 只是菜单栏高度，某些全屏放映（PowerPoint/WPS 等）会创建
+#: 更高层级的窗口，导致 level 25 的悬浮球/积分面板有概率被反盖回去；
+#: 改用 NSScreenSaverWindowLevel(1000)，保证压在任何常规全屏 App 之上。
+#: 代价是窗口可能出现于菜单栏之上（悬浮球仅 50×50，可忽略）。
+DEFAULT_LEVEL = NS_SCREEN_SAVER_LEVEL
+BALL_LEVEL = NS_SCREEN_SAVER_LEVEL
 
-#: 对话框层级：必须高于积分面板/弹窗的 25，否则会被面板盖住（表现为「假死」）
+#: 确认框层级：高于普通窗口，低于悬浮球/积分面板（避免大对话框全 Space 遮挡）。
 DIALOG_LEVEL = NS_STATUS_WINDOW_LEVEL + 1
 
 #: NSApplicationActivationPolicy
@@ -209,6 +213,22 @@ def bring_to_front(widget, level: int = DEFAULT_LEVEL) -> bool:
         return False
 
 
+def install_overlay_keeper(widget, level: int = BALL_LEVEL, interval_ms: int = 2000):
+    """持续保活浮层属性：Space 切换/全屏放映开始时 Qt 可能重置 NSWindow 属性。
+
+    只在 macOS cocoa 下启动一个轻量定时器（每 2 秒刷新 level / collectionBehavior，
+    并 orderFrontRegardless，不抢焦点）；offscreen 测试环境直接返回 None。
+    """
+    if sys.platform != "darwin" or not _is_cocoa():
+        return None
+    from PySide6.QtCore import QTimer
+    timer = QTimer(widget)
+    timer.setInterval(interval_ms)
+    timer.timeout.connect(lambda: bring_to_front(widget, level))
+    timer.start()
+    return timer
+
+
 class _DialogRaiser:
     """把所有 QDialog 抬到浮层之上（macOS）。
 
@@ -237,8 +257,10 @@ class _DialogRaiser:
                 try:
                     if not isinstance(obj, QDialog) or not obj.isVisible():
                         return
-                    # 关于窗口自己要低于抽选弹窗，这里跳过
-                    if obj.property("cmd_skip_raise"):
+                    # 关于窗口/预设窗口等常驻大窗口自己要低于悬浮球，这里跳过；
+                    # 同时只抬升模态框（QMessageBox/QInputDialog 等确认框），
+                    # 避免把所有非模态 QDialog 变成最高全 Space 浮层。
+                    if obj.property("cmd_skip_raise") or not obj.isModal():
                         return
                     make_overlay(obj, DIALOG_LEVEL)
                     obj.raise_()

@@ -223,15 +223,15 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 > リリースは `V{バージョン}` をタグにします。更新時は三言語 README・`VERSION`・スクショ・リリースノートを同期してください。
 
 > **5.2.0 の更新ポイント**：
-> ① **OCR グループ分けの強化**：複数写真の結合に対応。同梱の C++17 画像前処理（罫線除去／
-> コントラスト／適応二値化／2 倍拡大／射影傾き補正）と複数パス投票を追加。**名簿制約 CTC
-> デコード**（モデル変更なし）で取りこぼしを救済し、組のあいまいは確認画面に回して
-> 唯一の強い証拠があるときだけ自動確定します。確認画面には各組の人数不足も表示します。
+> ① **OCR グループ分けを軽量 C++ エンジンへ**：PP-OCRv4 rec（MNN int8 重み、認識のみ・検出なし）
+> に置き換え、切り出し／スライド窓／名簿制約 CTC／版面グループ化を `ocr_mnn/` のネイティブ実装に
+> 集約しました。認識プロセスの峰值 RSS は約 30 MiB、Python 側の rapidocr / onnxruntime は不要です。
+> Windows バイナリは Zig でローカル事前ビルドし、CI は C++ をコンパイルしません。
 > ② **名簿の永続化 `names.ini`**：`.txt/.csv/.xlsx/.xls` を一度インポートし、ラベル付きで
 > 複数保存可能。元ファイルを移動・削除しても名簿が消えたり 1〜99 に戻ったりしません。
 > 数値範囲での生成も引き続き利用できます。
 > ③ **修正**：人数の多いプリセットから少ないプリセットに切り替えて戻しても名簿・割り当てが
-> 消えないように修正。OCR のページ跨ぎ丸番号を全体で保持。パッケージに RapidOCR /
+> 消えないように修正。パッケージに `ocr_mnn` ネイティブ成分、PP-OCRv4 rec int8 モデル、
 > openpyxl / xlrd と層別モジュールを同梱しました。
 > ④ **保守性**：OCR 前処理を `image/integral/filters/geometry/pipeline` の層に分割し C++ 単体
 > テストを追加。全ロジックに Python 回帰テストを用意（現在 25 項目）。
@@ -311,10 +311,10 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
   - **確認画面は自動で閉じません**：各組の名前と認識できなかった人が一覧表示され、
     先生が必ず確認します。「採用」を押しても表に入力されるだけで、「保存」で初めて反映されます。
   - **無理に割り当てません**：認識できなかった人は「未割り当て」として残り、確認画面に別途表示されます。
-  - **完全オフライン**：RapidOCR のモデルと C++ 前処理はインストールパッケージに同梱されローカルで動作し、
-    写真をサーバーへ送信しません。
-  - **追加インストール不要**：RapidOCR / onnxruntime / openpyxl / xlrd は通常の依存関係と
-    インストーラーに同梱（`requirements.txt`）されています。ライセンスは `THIRD-PARTY-NOTICES.md` 参照。
+  - **完全オフライン**：PP-OCRv4 rec int8 モデルと `ocr_mnn` ネイティブ成分はパッケージに同梱され
+    ローカルで動作し、写真をサーバーへ送信しません。
+  - **追加インストール不要**：`ocr_mnn` と openpyxl / xlrd を同梱。rapidocr / onnxruntime は不要です。
+    ライセンスは `THIRD-PARTY-NOTICES.md` 参照。
 
 > **4.0 へのアップグレード前に必読**：4.0 のチェーン形式は 3.x と互換性がありません
 > （3.x は名前と得点をグローバルに保持、4.0 はすべてプリセットに移動）。古いチェーンは
@@ -614,13 +614,14 @@ bash packaging/macos/build.command
 ├── infra/                           # 基盤（i18n/paths/crash_log/single_instance/restart/updater）
 ├── ui/                              # 画面層（main_window/points_window/profile_dialog/draw_popup/
 │                                    #  theme/ja_name/about_dialog ほか）
-├── ocr/                             # OCR グループ分け（依存は同梱、独立パッケージ）
-│   ├── recognizer.py                # RapidOCR ラッパー（複数ページ×複数パス、遅延ロード＋CTC 証拠）
-│   ├── preprocess.py                # C++ 画像前処理の呼び出し
+├── ocr/                             # OCR グループ分け（軽量グルー＋確認画面）
+│   ├── mnn_backend.py               # ocr_mnn CLI 起動と JSON 解析のみ
 │   ├── grouping.py                  # テキスト解析＋名簿照合＋組区間
-│   ├── ctc_lexicon.py               # 名簿制約 CTC スコア・救済ゲート・同点の裁定
-│   ├── fusion.py                    # 丸番号で揃えて複数パス投票（組のあいまいは推測しない）
 │   └── review_dialog.py             # 確認画面（自動で閉じません、各組の人数不足も表示）
+├── ocr_mnn/                          # 軽量 C++ 認識器（MNN int8＋切り出し/CTC/版面分组）
+│   ├── pipeline.cpp / mnn_rec.cpp   # 行・組帯検出、名簿制約 CTC、MNN 推論
+│   ├── mnn_win_api.hpp / mnn_bridge.def  # Zig クロスコンパイル用 MSVC エクスポート橋渡し
+│   └── build_win_zig.sh             # Windows x64 バイナリのローカル事前ビルド（CI は C++ 非コンパイル）
 ├── ocr_native/                      # Apache-2.0 オープンソース C++17 画像前処理（標準ライブラリのみ）
 │   ├── include/ocr_prep/            # image / integral / filters / geometry / pipeline ヘッダ
 │   ├── src/                         # 層別実装と CLI 専用 main.cpp

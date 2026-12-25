@@ -275,13 +275,14 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 > 发版用 `V{版本号}` 当 tag；改版本时三语 README、`VERSION`、截图与发布说明要同步。
 
 > **5.2.0 更新要点**：
-> ① **OCR 识别分组增强**：支持多图合并；新增随包 C++17 图像前端（去横线 / 对比度 / 二值化 /
-> 2× 放大 / 投影倾角扶正）与多 pass 投票；新增**名单约束 CTC 解码**（不换模型）补救漏认姓名，
-> 跨组歧义宁可留空交公示、仅在唯一强证据时自动定组；公示标出每组人数缺口。
+> ① **OCR 识别分组换用轻量 C++ 引擎**：以 PP-OCRv4 rec（MNN int8 权重，仅识别、无检测模型）
+> 替换原 Python 推理路径，自研切行 / 滑窗 / 名单约束 CTC / 版面分组全部在 `ocr_mnn/` 原生实现；
+> 识别进程峰值 RSS 约 30 MiB，不 import rapidocr / onnxruntime；Windows 二进制由 Zig 本地预编译，
+> CI 不再编 C++。公示弹窗与「不自动关闭、不硬塞」原则不变。
 > ② **名单持久化 `names.ini`**：一次导入 `.txt/.csv/.xlsx/.xls` 并按标签保存多份快照，
 > 原文件移动/删除不再丢名单或静默变成 1~99；仍支持按数字范围生成。
 > ③ **修复**：预设从大名单切到小名单再切回不再截断名单/清空分组；OCR 跨页圈号保持全局；
-> 打包补齐 RapidOCR / openpyxl / xlrd 与分层模块，开机即用。
+> 打包补齐 `ocr_mnn` 原生组件、PP-OCRv4 rec int8 模型与 openpyxl / xlrd，开机即用。
 > ④ **维护**：OCR 前端拆为 `image/integral/filters/geometry/pipeline` 分层 + C++ 单测，
 > 全部逻辑有 Python 回归（当前 25 项）。
 
@@ -360,9 +361,9 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
   - **公示不自动关**：识别后弹窗列出每组名单与未识别的人，**不会自动关闭**，
     必须老师当场核对；点「采用」只填入表格，再点「保存」才写链。
   - **失败不硬塞**：识别不出或看不清的人保留「未分组」，并在公示里单独列出。
-  - **离线不上传**：RapidOCR 模型与 C++ 前端均随安装包离线运行，照片不上传任何服务器。
-  - **无需选装**：RapidOCR / onnxruntime / openpyxl / xlrd 已随主依赖与安装包内置
-    （`requirements.txt`），安装即用。许可与归属见 `THIRD-PARTY-NOTICES.md`。
+  - **离线不上传**：PP-OCRv4 rec int8 模型与 `ocr_mnn` 原生组件随安装包离线运行，照片不上传任何服务器。
+  - **无需选装**：原生识别组件（`ocr_mnn`）与 openpyxl / xlrd 随安装包内置，Python 侧无需
+    rapidocr / onnxruntime。许可与归属见 `THIRD-PARTY-NOTICES.md`。
 
 > **升级到 4.0 前请先看一眼这行**：4.0 的链结构与 3.x 不兼容
 > （旧版把组名/分数存在全局，4.0 全部搬进预设）。旧链不会被改写，
@@ -852,13 +853,14 @@ macOS 的 DMG 在本地Mac的 `macos-local` runner 上手动触发 `build-macos-
 │   ├── theme.py / widgets.py / anim.py / glyph_cache.py / ja_name.py
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
-├── ocr/                            # OCR 智能分组（依赖随包内置，独立包）
-│   ├── recognizer.py               # RapidOCR 封装（多图 × 多 pass，延迟加载 + CTC 证据）
-│   ├── preprocess.py               # 调用 C++ 图像前端，生成多份增强图
+├── ocr/                            # OCR 智能分组（独立包，仅轻量胶水与公示）
+│   ├── mnn_backend.py              # 调用 ocr_mnn 原生 CLI，只做进程启动与 JSON 解析
 │   ├── grouping.py                 # 文本解析 + 名单约束匹配 + 组区间
-│   ├── ctc_lexicon.py              # 名单约束 CTC 对齐得分、补救门控与平票消歧
-│   ├── fusion.py                   # 多 pass 按圈号对齐 + 名单约束投票（跨组歧义不猜）
 │   └── review_dialog.py            # 公示弹窗（不自动关，显示每组人数缺口）
+├── ocr_mnn/                         # 轻量 C++ 识别器（MNN int8 + 自研切块/滑窗/CTC/分组）
+│   ├── pipeline.cpp / mnn_rec.cpp  # 切行、版面分组、名单约束 CTC、MNN 推理
+│   ├── mnn_win_api.hpp / mnn_bridge.def  # Windows 端 MSVC 导出桥接（Zig 交叉编译）
+│   └── build_win_zig.sh            # 本地预编译 Windows x64 二进制（CI 不编 C++）
 ├── ocr_native/                     # Apache-2.0 开源 C++17 图像前端（纯标准库）
 │   ├── include/ocr_prep/           # image / integral / filters / geometry / pipeline 头文件
 │   ├── src/                        # 分层实现 + main.cpp（仅 CLI 解析）
@@ -1512,7 +1514,8 @@ Grab it from **GitHub Releases** (if nothing is published yet, see
 > or silently falls back to 1–99; numeric ranges still work.
 > ③ **Fixes**: switching from a larger profile to a smaller one and back no longer
 > truncates the roster or clears groups; OCR keeps circled group numbers global
-> across pages; packaging includes RapidOCR / openpyxl / xlrd and the layered modules.
+> across pages; packaging bundles the native `ocr_mnn` component, PP-OCRv4 rec int8 model,
+> openpyxl / xlrd and the layered modules (no Python OCR runtime deps).
 > ④ **Maintainability**: the OCR front end is split into `image/integral/filters/
 > geometry/pipeline` layers with C++ unit tests; all logic has Python regressions
 > (currently 25 checks).
@@ -1607,9 +1610,10 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
   - **Review dialog never auto-closes**: it lists every group and anyone not recognised;
     a teacher must review it. "Adopt" only fills the form — press Save to persist.
   - **No forced assignment**: unrecognised people stay ungrouped and are listed separately.
-  - **Fully offline**: RapidOCR models and the C++ front end run locally; photos are never uploaded.
-  - **No extra install**: RapidOCR / onnxruntime / openpyxl / xlrd ship with the normal
-    requirements and installers (`requirements.txt`). See `THIRD-PARTY-NOTICES.md`.
+  - **Fully offline**: the PP-OCRv4 rec int8 model and native `ocr_mnn` component run locally;
+    photos are never uploaded.
+  - **No extra install**: native `ocr_mnn` binaries + model and openpyxl / xlrd are bundled; no
+    rapidocr / onnxruntime needed. See `THIRD-PARTY-NOTICES.md`.
 
 > **Read this before upgrading to 4.0**: the 4.0 chain is not compatible with 3.x
 > (3.x kept names and scores globally; 4.0 moves all of it into profiles). The old chain is
@@ -2162,13 +2166,14 @@ The macOS DMG is built by manually dispatching `build-macos-app` on the local
 │   ├── theme.py / widgets.py / anim.py / glyph_cache.py / ja_name.py
 │   ├── dialogs.py / legacy_dialog.py / wipe_dialog.py
 │   └── macos_window.py / win_window.py / genie.py
-├── ocr/                            # OCR grouping (dependencies bundled, standalone)
-│   ├── recognizer.py               # RapidOCR wrapper (multi-page x multi-pass + CTC evidence)
-│   ├── preprocess.py               # invokes the C++ image front end
+├── ocr/                            # OCR grouping (thin glue + review dialog)
+│   ├── mnn_backend.py              # launches native ocr_mnn CLI, parses JSON
 │   ├── grouping.py                 # text parsing + roster-constrained matching + group bands
-│   ├── ctc_lexicon.py              # roster-constrained CTC scoring, rescue gating, tie-break
-│   ├── fusion.py                   # circled-number alignment + voting (ambiguous = no guess)
 │   └── review_dialog.py            # review dialog (never auto-closes, shows headcount gap)
+├── ocr_mnn/                         # native lightweight recognizer (MNN int8 + slicing/CTC)
+│   ├── pipeline.cpp / mnn_rec.cpp  # row/band detection, roster CTC, MNN inference
+│   ├── mnn_win_api.hpp / mnn_bridge.def  # Windows MSVC export bridge for Zig cross-build
+│   └── build_win_zig.sh            # local prebuilt Windows x64 binary (CI does not compile C++)
 ├── ocr_native/                     # Apache-2.0 open-source C++17 image front end
 │   ├── include/ocr_prep/           # image / integral / filters / geometry / pipeline headers
 │   ├── src/                        # layered implementation + CLI-only main.cpp

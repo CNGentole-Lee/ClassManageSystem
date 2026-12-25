@@ -62,18 +62,16 @@ if os.path.isdir(_BACKUP_DIR):
         if _name.endswith(".gz"):
             _BACKUP_DATAS.append((os.path.join(_BACKUP_DIR, _name), "native"))
 
-# OCR 智能分组为内置功能：RapidOCR 模型 + onnxruntime 原生推理库通过动态导入加载，
-# PyInstaller 静态分析看不到，必须 collect_all 显式收集 datas/binaries/hiddenimports。
-from PyInstaller.utils.hooks import collect_all as _collect_all
+# OCR 智能分组使用随程序打包的轻量 C++ 组件 ocr_mnn（MNN int8 + PP-OCRv4 rec）。
+# 不需要 Python 推理库，只需收集原生可执行程序、int8 模型与字典。
 _OCR_DATAS, _OCR_BINS, _OCR_HIDDEN = [], [], []
-for _pkg in ("rapidocr", "onnxruntime", "openpyxl", "xlrd"):
-    try:
-        _d, _b, _h = _collect_all(_pkg)
-    except Exception as _exc:
-        raise SystemExit(
-            f"[x] OCR dependency {_pkg} is missing: {_exc}\n"
-            "    Install requirements first: pip install -r requirements.txt")
-    _OCR_DATAS += _d; _OCR_BINS += _b; _OCR_HIDDEN += _h
+_OCR_MNN_DIR = os.path.join(ROOT, "ocr_mnn")
+for _rel in ("bin/ocr_mnn_cli", "bin/ocr_mnn_cli.exe", "model/rec_w8a.mnn",
+             "model/ppocr_keys_v1.txt", "lib/libMNN.dylib", "lib/libMNN.dll",
+             "lib/libjpeg.8.dylib", "lib/jpeg62.dll"):
+    _src = os.path.join(_OCR_MNN_DIR, _rel)
+    if os.path.isfile(_src):
+        _OCR_DATAS.append((_src, "ocr_mnn/" + os.path.dirname(_rel)))
 
 # Apache-2.0 C++ 图像前端（ocr_native/bin/ocr_prep），随包分发；缺失时 Python 侧降级
 _OCR_PREP = os.path.join(ROOT, "ocr_native", "bin", "ocr_prep")
@@ -133,10 +131,8 @@ a = Analysis(
         "core.profiles",
         "core.roster_import",
         "core.wipe_service",
-        "ocr.fusion",
         "ocr.grouping",
-        "ocr.preprocess",
-        "ocr.recognizer",
+        "ocr.mnn_backend",
         "ocr.review_dialog",
         "infra.crash_log",
         "infra.i18n",

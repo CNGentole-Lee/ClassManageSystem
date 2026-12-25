@@ -1,10 +1,10 @@
 """ocr —— 图片分组识别（独立顶层包，不属于 namepicker 兼容层）。
 
-用途：拍一张或多张手写的分组名单，按页序合并、识别字迹并与**当前名单**一一对应地自动分组。
+用途：拍一张或多张手写的分组名单，按页序识别字迹并与**当前名单**一一对应地自动分组。
 模块：
 
-    recognizer.py   封装 RapidOCR（Apache-2.0），随程序内置依赖，开箱即用。
-    grouping.py     纯逻辑：文本行 → 分组 → 名单约束匹配（不依赖 OCR 库，可单测）。
+    mnn_backend.py   轻量 C++ 后端（PP-OCRv4 rec int8 + 切行/滑窗 + 名单 CTC + 版面分组）。
+    grouping.py      纯逻辑：文本行 → 分组 → 名单约束匹配（不依赖 OCR 库，可单测）。
     review_dialog.py 公示弹窗：分组结果列出来给人核对，**不自动关闭**。
 
 设计原则（见 .workbuddy/dev-notes/ocr-grouping-plan.md）：
@@ -17,22 +17,11 @@
 
 from __future__ import annotations
 
-from .fusion import match_groups_fused, match_groups_fused_ex
 from .grouping import GroupedResult, GroupLine, match_groups, parse_lines
-from .recognizer import recognize, recognize_many, recognize_pages, recognize_pages_ex
+from .mnn_backend import OcrUnavailable, available as recognizer_available, recognize_groups
 from .review_dialog import ReviewDialog
 
 __all__ = [
-    "GroupedResult", "GroupLine", "match_groups", "match_groups_fused",
-    "match_groups_fused_ex", "parse_lines",
-    "recognize", "recognize_many", "recognize_pages", "recognize_pages_ex", "ReviewDialog",
+    "GroupedResult", "GroupLine", "OcrUnavailable", "match_groups", "parse_lines",
+    "recognize_groups", "recognizer_available", "ReviewDialog",
 ]
-
-#: OCR 引擎随安装包自带；这里仅做健康检查（依赖损坏/精简环境时返回 False）。
-def recognizer_available() -> bool:
-    try:
-        import rapidocr  # noqa: F401
-        import onnxruntime  # noqa: F401
-        return True
-    except ImportError:
-        return False

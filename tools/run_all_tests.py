@@ -52,8 +52,7 @@ TESTS = [
     ("preset_mode_check", 90),    # 预设编辑：名单绑定不丢分组（Q1）+ 学号模式（Q2）
     ("name_store_check", 60),     # names.ini 多份快照 + TXT/CSV/XLSX/XLS 一次导入
     ("ocr_check", 90),            # OCR 分组：文本解析、名单约束匹配、公示弹窗
-    ("ocr_fusion_check", 60),     # OCR 多 pass 投票融合 + 歧义保护
-    ("ctc_lexicon_check", 60),    # 名单约束 CTC 前向、严格补救门控与平票消歧
+    ("ocr_mnn_check", 60),        # 轻量 C++ OCR 后端胶水：可用性/JSON 映射/未匹配
     ("group_check", 300),         # 分组权重：单课不会让一个组吃掉一半名额
     ("packaging_check", 60),      # 打包配置：spec / 安装包 / CI 一致性
     ("updater_check", 60),        # 更新检查：版本比较 / 非法响应 / URL 只来自常量

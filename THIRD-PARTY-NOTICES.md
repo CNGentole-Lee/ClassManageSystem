@@ -103,24 +103,32 @@ following third-party components, each retaining its own license and copyright.
 
 ## 随包依赖 / Bundled dependencies（OCR 智能分组，随程序内置）
 
-### RapidOCR
+### MNN
 
-- 版本 / Version: 3.10.x
-- 许可证 / License: **Apache-2.0**（源代码与随包 PP-OCRv6 det/rec/cls 模型均是）
-- 版权 / Copyright: RapidOCR Authors；上游模型权重版权归百度 / PaddleOCR 权利人
-- 主页 / Homepage: https://github.com/RapidAI/RapidOCR
-- 说明：用于内置的「OCR 识别分组」功能，随程序一起打包（延迟加载，启动时不加载引擎）；
-  模型文件随机分发，离线运行，不联网、不上传任何数据。
-  Ships with the app for the built-in OCR grouping feature (lazy-loaded at runtime);
-  models are bundled and run fully offline without uploading any data.
+- 版本 / Version: 3.6.0
+- 许可证 / License: **Apache-2.0**
+- 版权 / Copyright: Alibaba Group and MNN contributors
+- 主页 / Homepage: https://github.com/alibaba/MNN
+- 说明：内置「OCR 识别分组」的轻量推理引擎（仅加载 PP-OCRv4 rec int8 识别模型，
+  不加载检测模型）；随程序打包，离线运行，不上传任何数据。
+  Native inference engine for built-in OCR grouping (recognition only, no detector);
+  bundled and fully offline, no data is uploaded.
 
-### onnxruntime
+### PP-OCRv4 rec (int8 权重)
 
-- 版本 / Version: 1.32.x
-- 许可证 / License: **MIT**
-- 版权 / Copyright: Microsoft Corporation and contributors
-- 主页 / Homepage: https://github.com/microsoft/onnxruntime
-- 说明：RapidOCR 的推理后端，随程序一起打包分发。
+- 许可证 / License: **Apache-2.0**
+- 版权 / Copyright: PaddleOCR Authors / Baidu, Inc.
+- 主页 / Homepage: https://github.com/PaddlePaddle/PaddleOCR
+- 说明：名单约束识别模型（`rec_w8a.mnn` + `ppocr_keys_v1.txt`），随程序打包离线运行。
+  Roster-constrained recognition model bundled with the app, fully offline.
+
+### libjpeg-turbo
+
+- 版本 / Version: 3.1.0
+- 许可证 / License: **BSD-3-Clause / IJG / libjpeg-turbo**
+- 主页 / Homepage: https://github.com/libjpeg-turbo/libjpeg-turbo
+- 说明：JPEG 缩放解码，静态链接进原生 OCR 组件 `ocr_mnn_cli`（Windows 由 Zig 本地交叉编译）。
+  Statically linked into the native `ocr_mnn_cli` component for scaled JPEG decoding.
 
 ### openpyxl
 

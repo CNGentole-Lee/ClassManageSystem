@@ -1,4 +1,4 @@
-"""OCR 分组逻辑的回归测试（不依赖 rapidocr / 真实图片）。
+"""OCR 分组逻辑的回归测试（不依赖 OCR 模型 / 真实图片）。
 
 验证：
   1. 文本行解析成组（组头识别、页眉过滤、多组切分）；
@@ -126,9 +126,9 @@ def main() -> int:
     check("no auto-close timer", dlg.findChildren(__import__("PySide6.QtCore", fromlist=["QTimer"]).QTimer) == [])
 
     print("\n--- 5. 多页合并：两页组头连续编号 ---")
-    from ocr import recognize_many
-    from ocr.recognizer import _PAGE_GAP
-    check("recognize_many exported", callable(recognize_many))
+    from ocr import recognize_groups
+    _PAGE_GAP = 1_000_000.0
+    check("recognize_groups exported", callable(recognize_groups))
     page2 = [
         GroupLine("⑤组长：唐文远（7人）", y=280 + _PAGE_GAP),
         GroupLine("组员：秦嘉乐、姜思雨", y=360 + _PAGE_GAP),

@@ -1,0 +1,15 @@
+LIBRARY MNN.dll
+EXPORTS
+    ?createFromFile@Interpreter@MNN@@SAPEAV12@PEBD@Z=_ZN3MNN11Interpreter14createFromFileEPKc
+    ?createSession@Interpreter@MNN@@QEAAPEAVSession@2@AEBUScheduleConfig@2@@Z=_ZN3MNN11Interpreter13createSessionERKNS_14ScheduleConfigE
+    ?resizeSession@Interpreter@MNN@@QEAAXPEAVSession@2@@Z=_ZN3MNN11Interpreter13resizeSessionEPNS_7SessionE
+    ?resizeTensor@Interpreter@MNN@@QEAAXPEAVTensor@2@AEBV?$vector@HV?$allocator@H@std@@@std@@@Z=_ZN3MNN11Interpreter12resizeTensorEPNS_6TensorERKNSt3__16vectorIiNS3_9allocatorIiEEEE
+    ?setSessionMode@Interpreter@MNN@@QEAAXW4SessionMode@12@@Z=_ZN3MNN11Interpreter14setSessionModeENS0_11SessionModeE
+    ?getSessionInput@Interpreter@MNN@@QEAAPEAVTensor@2@PEBVSession@2@PEBD@Z=_ZN3MNN11Interpreter15getSessionInputEPKNS_7SessionEPKc
+    ?getSessionOutput@Interpreter@MNN@@QEAAPEAVTensor@2@PEBVSession@2@PEBD@Z=_ZN3MNN11Interpreter16getSessionOutputEPKNS_7SessionEPKc
+    ??1Interpreter@MNN@@QEAA@XZ=_ZN3MNN11InterpreterD1Ev
+    ?runSession@Interpreter@MNN@@QEBA?AW4ErrorCode@2@PEAVSession@2@@Z=_ZNK3MNN11Interpreter10runSessionEPNS_7SessionE
+    ??0Tensor@MNN@@QEAA@PEBV01@W4DimensionType@01@_N@Z=_ZN3MNN6TensorC1EPKS0_NS0_13DimensionTypeEb
+    ??1Tensor@MNN@@QEAA@XZ=_ZN3MNN6TensorD1Ev
+    ?copyFromHostTensor@Tensor@MNN@@QEAA_NPEBV12@@Z=_ZN3MNN6Tensor18copyFromHostTensorEPKS0_
+    ?copyToHostTensor@Tensor@MNN@@QEBA_NPEAV12@@Z=_ZNK3MNN6Tensor16copyToHostTensorEPS0_
