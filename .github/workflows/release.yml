@@ -1,16 +1,16 @@
 name: release
 
-# 把 Windows 与 macOS 的构建产物发到 GitHub Release（标签默认 V{版本号}）
+# 把 Windows CI 构建产物发到 GitHub Release（标签默认 V{版本号}）
 #
-# 原则：
-#   * 两个平台按**同一个提交**取产物，避免 Win 和 Mac 来自不同代码；
-#   * **一个平台失败不拖住另一个**：谁成功就先发谁，Release 说明里写清缺哪个；
-#   * 两个都失败才整体失败。
+# 原则（5.2 起）：
+#   * **macOS 由本地自托管 runner 手动出包并 ad-hoc 签名后上传到 Release**，
+#     CI 不编 macOS、也不等 build-macos.yml —— 避免 publish 空转 20 分钟假死；
+#   * publish 只等 Windows CI 完成，只上传 Windows 资产与 version.json，
+#     绝不覆盖/删除已手动上传的 macOS dmg；
+#   * 若同提交恰好有成功的 build-macos.yml run，则顺带校验并上传其 macOS 资产。
 #
 # 触发：
-#   1) build-windows-installer（Windows 云端 CI/push）与 build-macos-app
-#      （macOS 本地自托管 runner，手动 workflow_dispatch）成功后自动触发
-#      （只接受 push / schedule / workflow_dispatch 触发的构建，PR 不会发版）
+#   1) build-windows-installer（Windows 云端 CI/push）成功后自动触发
 #   2) 手动：Actions → release → Run workflow（可指定 tag / 提交）
 
 on:
@@ -140,7 +140,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "publishing commit $SHA to $TAG"
 
-      - name: Wait for both platform builds
+      - name: Wait for Windows build
         id: runs
         shell: bash
         env:
@@ -149,8 +149,9 @@ jobs:
           set -euo pipefail
           SHA="${{ steps.meta.outputs.sha }}"
 
-          # 两个工作流独立完成：先完成的会先触发 release。
-          # 这里最多等 20 分钟；等不到的那一方就按“缺失”处理。
+          # 只等 Windows CI：macOS 是本地自托管 runner 手动出包 + ad-hoc 签名后
+          # 手动传 Release，不会有与 SHA 关联的 build-macos.yml run，
+          # 死等它会导致 publish 空转 20 分钟后失败。
           #
           # 重要：workflow_run 的 conclusion 不可信！guard 跳过 build 后，
           # GitHub 仍把整个 run 标为 success（只有 guard job 成功）。
@@ -167,61 +168,48 @@ jobs:
           }
 
           win_id=""; win_ok=false; win_status=""; win_job=""
-          mac_id=""; mac_ok=false; mac_status=""; mac_job=""
           for attempt in $(seq 1 40); do
             IFS=$'\t' read -r w_id w_status < <(latest build-windows.yml) || true
-            IFS=$'\t' read -r m_id m_status < <(latest build-macos.yml) || true
-
-            win_job=""; mac_job=""
+            win_job=""
             [ -n "$w_id" ] && win_job=$(build_job_conclusion "$w_id")
-            [ -n "$m_id" ] && mac_job=$(build_job_conclusion "$m_id")
-
-            # 只有 build job 真正 success 才算有产物；skipped/failure 都不算。
             if [ "$win_job" = "success" ]; then win_ok=true; else win_ok=false; fi
-            if [ "$mac_job" = "success" ]; then mac_ok=true; else mac_ok=false; fi
 
-            win_done=false; mac_done=false
-            [ "$w_status" = "completed" ] && win_done=true
-            [ "$m_status" = "completed" ] && mac_done=true
-
-            if $win_done && $mac_done; then
-              echo "both builds finished on attempt $attempt (win build=$win_job, mac build=$mac_job)"
+            if [ "$w_status" = "completed" ]; then
+              echo "Windows build finished on attempt $attempt (build=$win_job)"
               break
             fi
-            echo "attempt $attempt/40: windows='${w_status:-none}/build:${win_job:-none}' macos='${m_status:-none}/build:${mac_job:-none}'"
+            echo "attempt $attempt/40: windows='${w_status:-none}/build:${win_job:-none}' (macOS is built locally, not waited on)"
             sleep 30
           done
+          win_id="${w_id:-}"
 
-          # 上面 read 进的是 w_id / m_id，这里显式赋给 win_id / mac_id 供下载步骤使用
-          # （曾因未赋值导致 `gh run download ""` 下载了仓库里其它提交的旧产物）。
-          win_id="${w_id:-}"; mac_id="${m_id:-}"
-          echo "windows_ok=$win_ok" >> "$GITHUB_OUTPUT"
-          echo "macos_ok=$mac_ok"   >> "$GITHUB_OUTPUT"
-          [ -n "$win_id" ] && echo "windows_run=$win_id" >> "$GITHUB_OUTPUT"
-          [ -n "$mac_id" ] && echo "macos_run=$mac_id"   >> "$GITHUB_OUTPUT"
-          echo "windows_ok=$win_ok macos_ok=$mac_ok win_run=${win_id:-none} mac_run=${mac_id:-none}"
-
-          if [ "$win_ok" != "true" ] && [ "$mac_ok" != "true" ]; then
-            echo "::error::no successful build for $SHA on either platform"
-            exit 1
+          # macOS 只做一次非阻塞探测：若同提交恰好已有成功的手动 CI run 就顺带采用，
+          # 否则按「本地手动 ad-hoc dmg」处理，不阻塞、不覆盖 Release 上的 macOS 资产。
+          mac_id=""; mac_ok=false; macos_source="manual"
+          IFS=$'\t' read -r m_id m_status < <(latest build-macos.yml) || true
+          if [ -n "$m_id" ] && [ "$(build_job_conclusion "$m_id")" = "success" ]; then
+            mac_id="$m_id"; mac_ok=true; macos_source="ci"
+            echo "found successful macOS CI run $mac_id for $SHA"
+          else
+            echo "macOS: local ad-hoc dmg workflow (manual upload; CI will not touch it)"
           fi
 
-          # ── 双平台闸门（4.1.3 教训：单平台缺失发半成品 = 版本混乱）──
-          # 任一平台 build 缺失/失败 → 整个发布失败（红色），不发半成品。
-          # 逃生门：手动 dispatch 且勾选 force=true（明确意图的半成品发布，
-          # Release 说明会被强制标注缺哪个平台）。
+          echo "windows_ok=$win_ok" >> "$GITHUB_OUTPUT"
+          echo "macos_ok=$mac_ok"   >> "$GITHUB_OUTPUT"
+          echo "macos_source=$macos_source" >> "$GITHUB_OUTPUT"
+          [ -n "$win_id" ] && echo "windows_run=$win_id" >> "$GITHUB_OUTPUT"
+          [ -n "$mac_id" ] && echo "macos_run=$mac_id"   >> "$GITHUB_OUTPUT"
+          echo "windows_ok=$win_ok macos_ok=$mac_ok macos_source=$macos_source win_run=${win_id:-none} mac_run=${mac_id:-none}"
+
+          # Windows 是 CI 的唯一必需产物；缺失则拒绝发布（4.1.3 教训）。
           FORCE="${{ inputs.force || 'false' }}"
-          if [ "$FORCE" != "true" ]; then
-            if [ "$win_ok" != "true" ]; then
-              echo "::error::Windows build missing/failed for $SHA — refusing to publish a macOS-only release (4.1.3 lesson). Wait for Windows CI or use workflow_dispatch with force=true."
+          if [ "$win_ok" != "true" ]; then
+            if [ "$FORCE" = "true" ]; then
+              echo "::notice::force=true: publishing without Windows CI artifacts"
+            else
+              echo "::error::Windows build missing/failed for $SHA — refusing to publish."
               exit 1
             fi
-            if [ "$mac_ok" != "true" ]; then
-              echo "::error::macOS build missing/failed for $SHA — refusing to publish a Windows-only release. Wait for macOS CI or use workflow_dispatch with force=true."
-              exit 1
-            fi
-          else
-            echo "::notice::force=true: publishing with missing platforms (4.1.3-style partial release, explicitly requested)"
           fi
 
       - name: Download available artifacts
@@ -242,14 +230,26 @@ jobs:
             fi
           fi
 
-          if [ "${{ steps.runs.outputs.macos_ok }}" = "true" ]; then
+          if [ "${{ steps.runs.outputs.macos_source }}" = "ci" ]; then
             if gh run download "${{ steps.runs.outputs.macos_run }}" \
                  --repo "${{ github.repository }}" \
                  --name ClassManageSystem-macos-arm64 --dir artifacts/macos; then
-              echo "macos artifact downloaded"
+              echo "macos artifact downloaded from CI run"
             else
               echo "::error::macos artifact download failed (expired?)"
               exit 1
+            fi
+          else
+            # 若本地手动上传的 ad-hoc dmg 已在 Release 上（规范名），仅取回计算哈希写入
+            # version.json / checksums；绝不重新上传或覆盖它。
+            VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ui/about_dialog.py | head -n1)
+            TAG="${{ steps.meta.outputs.tag }}"
+            canonical="ClassManageSystem-${VER}-macos.dmg"
+            if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -Fxq "$canonical"; then
+              gh release download "$TAG" --pattern "$canonical" --dir artifacts/macos
+              echo "macOS manual dmg ($canonical) found on Release; hashed for version.json only"
+            else
+              echo "macOS: skipping CI artifact download — local ad-hoc dmg is uploaded manually to the Release"
             fi
           fi
 
@@ -292,7 +292,7 @@ jobs:
           echo "Windows portable OK: main exe + both native modules (hash verified)"
 
       - name: Verify macOS artifacts
-        if: ${{ steps.runs.outputs.macos_ok == 'true' }}
+        if: ${{ steps.runs.outputs.macos_source == 'ci' }}
         run: |
           set -euo pipefail
           # release 跑在 ubuntu 上，**不能执行** macOS 二进制。
@@ -358,8 +358,8 @@ jobs:
             if [ "${{ steps.runs.outputs.windows_ok }}" != "true" ]; then
               echo "> ⚠️ Windows 构建本次未成功，未包含 Windows 安装包。"
             fi
-            if [ "${{ steps.runs.outputs.macos_ok }}" != "true" ]; then
-              echo "> ⚠️ macOS 构建本次未成功，未包含 macOS 安装包。"
+            if [ "${{ steps.runs.outputs.macos_source }}" = "manual" ]; then
+              echo "> ℹ️ macOS 安装包由本地自托管 runner 构建并 ad-hoc 签名，手动上传至本 Release（CI 不编 macOS）。"
             fi
           } > checksums.md
           cat checksums.md
@@ -407,8 +407,14 @@ jobs:
               --target "${{ github.event.repository.default_branch }}"
           fi
 
-          mapfile -t files < <(find artifacts -maxdepth 2 -type f \
-            \( -name '*.exe' -o -name '*.zip' -o -name '*.dmg' -o -name 'version.json' \) | sort)
+          # macos_source=manual 时绝不上传 macOS 资产，避免覆盖本地已上传的 ad-hoc dmg
+          if [ "${{ steps.runs.outputs.macos_source }}" = "manual" ]; then
+            mapfile -t files < <(find artifacts -maxdepth 2 -type f \
+              \( -name '*.exe' -o -name 'version.json' \) | sort)
+          else
+            mapfile -t files < <(find artifacts -maxdepth 2 -type f \
+              \( -name '*.exe' -o -name '*.zip' -o -name '*.dmg' -o -name 'version.json' \) | sort)
+          fi
           if [ "${#files[@]}" -eq 0 ]; then
             echo "::error::no files to upload"
             exit 1
