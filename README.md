@@ -281,10 +281,11 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 > CI 不再编 C++。公示弹窗与「不自动关闭、不硬塞」原则不变。
 > ② **名单持久化 `names.ini`**：一次导入 `.txt/.csv/.xlsx/.xls` 并按标签保存多份快照，
 > 原文件移动/删除不再丢名单或静默变成 1~99；仍支持按数字范围生成。
-> ③ **修复**：预设从大名单切到小名单再切回不再截断名单/清空分组；OCR 跨页圈号保持全局；
+> ③ **修复**：预设从大名单切到小名单再切回不再截断名单/清空分组；OCR 跨页组号保持全局；
 > 打包补齐 `ocr_mnn` 原生组件、PP-OCRv4 rec int8 模型与 openpyxl / xlrd，开机即用。
-> ④ **维护**：OCR 前端拆为 `image/integral/filters/geometry/pipeline` 分层 + C++ 单测，
-> 全部逻辑有 Python 回归（当前 25 项）。
+> ④ **维护**：`ocr_mnn` 的本地预编译资产（macOS / Windows 二进制与模型）随仓库提交，
+> Windows 二进制由 Zig 本地交叉编译、SHA-256 固定在 `data/ocr_mnn_manifest.py`；
+> CI 不编 C++。全套回归测试当前 24 项。
 
 ---
 
@@ -344,20 +345,13 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
   切过去自动生效；不勾则沿用绑定的外部名单，其他分组逻辑不变。
 - **OCR 识别分组**（内置功能，5.1 起内置、5.2 增强，开箱即用）：预设窗口的「OCR 识别分组」按钮可**一次
   多选手写分组照片**，按页序合并组号，与当前名单一一对应：
-  - **C++ 图像前端 + 多 pass 投票**：随包 Apache-2.0 二进制 `ocr_native/bin/ocr_prep`
-    （纯 C++17 标准库）做去横线、局部对比度增强、自适应二值化、2× 放大与**投影倾角扶正**
-    （5.2 新增 `geometry.cpp`，多一份扶正 pass）；每页生成多份增强图分别识别，
-    按圈号对齐后按名单约束投票，纠正单次手写错字。
-  - **名单约束 CTC 解码（5.2 新增，不换模型）**：复用同包 PP-OCRv6 识别模型的原始输出，
-    对当前名单做字符级 CTC 对齐打分，仅在「有缺口的组」里补救贪心识别漏掉的人
-    （需跨 ≥2 pass 稳定高分且与次优姓名间隔足够），不重新训练、不联网。
-  - **跨组歧义不赌组（5.2 新增）**：同一姓名被两个组各投出 ≥2 票且票差不足时不再硬猜，
-    宁可留空进公示；此时若有唯一强 CTC 证据才自动定组。实测可纠正「近似名被读成同一人」
-    的错配，同时救回被读成乱码的组长。
+  - **轻量原生识别器（5.2 换用）**：`ocr_mnn/` 以 PP-OCRv4 rec（MNN int8 权重，仅识别、
+    不加载检测模型）配合自研切行、去横线、三宽滑窗、名单约束 CTC 与版面行距分组，
+    全部在原生 C++ 完成；实测两页手写样图 32/32 分对组、0 错组，峰值 RSS 约 30 MiB。
+  - **名单约束 + 唯一分配**：只在当前名单里做受限 CTC 打分，每人只进一组；
+    得分达标但落在组带外的结果留作未分组交公示，不硬塞、不跨组猜测。
   - **名单切换不截断（5.2 修复）**：从大人数预设切到小人数预设再切回，名单与已分组不会
     再被清零/变成未分组。
-  - **名单约束 + 组长优先**：只在当前名单里找对应，先锁定每组组长再分配组员，
-    近似名不会串到别的组；公示里还会标出每组「已匹配 / 手写标注人数」的缺口。
   - **公示不自动关**：识别后弹窗列出每组名单与未识别的人，**不会自动关闭**，
     必须老师当场核对；点「采用」只填入表格，再点「保存」才写链。
   - **失败不硬塞**：识别不出或看不清的人保留「未分组」，并在公示里单独列出。
@@ -1211,8 +1205,9 @@ cffi（MIT-0）、pycparser（BSD-3-Clause）、原生模块调用的第三方�
 随包许可证全文：`LICENSE`（Apache-2.0）、`vendor/pypinyin/LICENSE.txt`（MIT）、
 `resources/fonts/OFL-LICENSE.txt`（OFL-1.1）、
 `resources/data/UNICODE-LICENSE.txt`（Unicode v3）。
-`ocr_native/` 的 C++ 图像前端同为 Apache-2.0 开源；`openpyxl`（MIT）与 `xlrd`（BSD-2）
-用于一次导入表格名单。
+`ocr_mnn/` 原生识别组件使用 MNN、PP-OCRv4 rec int8 模型与 libjpeg-turbo（许可见
+`THIRD-PARTY-NOTICES.md`）；自研 `ocr_native/` 图像前端与 `openpyxl`（MIT）、`xlrd`（BSD-2）
+同为开源代码，后者用于一次导入表格名单。
 
 **历史版本：** 3.0.0 之前的版本（含 2.0.0）以 GPL-3.0 发布，收到过那些版本的
 人仍可继续按 GPL-3.0 使用它们（许可证不可收回）；自 **3.0.0** 起改为 Apache-2.0。
@@ -1504,21 +1499,23 @@ Grab it from **GitHub Releases** (if nothing is published yet, see
 > notes in sync when bumping.
 
 > **What's new in 5.2.0**:
-> ① **OCR grouping upgrades**: multi-photo merging; a bundled C++17 image front end
-> (rule removal / contrast / adaptive binarisation / 2× upscale / projection deskew)
-> with multi-pass voting; **roster-constrained CTC decoding** (same model) to rescue
-> misses; ambiguous cross-group votes are left unmatched for review unless a unique
-> strong evidence settles them; the review shows each group's headcount gap.
+> ① **OCR grouping moves to a lightweight native engine**: replaces the Python OCR
+> runtime with PP-OCRv4 rec (MNN int8 weights, recognition only, no detector) plus
+> native row slicing / sliding windows / roster-constrained CTC / band layout grouping
+> in `ocr_mnn/`; peak recognition RSS ~30 MiB, 32/32 correct on two handwritten sample
+> pages, 0 wrong groups. The review dialog and "never auto-close, never force-assign"
+> policy are unchanged.
 > ② **Persistent rosters in `names.ini`**: import `.txt/.csv/.xlsx/.xls` once under a
 > label (multiple snapshots), so moving/deleting the source no longer loses the roster
 > or silently falls back to 1–99; numeric ranges still work.
 > ③ **Fixes**: switching from a larger profile to a smaller one and back no longer
-> truncates the roster or clears groups; OCR keeps circled group numbers global
-> across pages; packaging bundles the native `ocr_mnn` component, PP-OCRv4 rec int8 model,
+> truncates the roster or clears groups; OCR keeps group numbers global across pages;
+> packaging bundles the native `ocr_mnn` component, PP-OCRv4 rec int8 model,
 > openpyxl / xlrd and the layered modules (no Python OCR runtime deps).
-> ④ **Maintainability**: the OCR front end is split into `image/integral/filters/
-> geometry/pipeline` layers with C++ unit tests; all logic has Python regressions
-> (currently 25 checks).
+> ④ **Maintainability**: `ocr_mnn` prebuilt assets (macOS / Windows binaries and model)
+> are committed to the repo; the Windows binary is cross-compiled locally with Zig and
+> pinned by SHA-256 in `data/ocr_mnn_manifest.py`; CI does not compile C++.
+> Full regression suite: 24 checks.
 
 ---
 
@@ -1585,28 +1582,17 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
   "OCR grouping" button in the profile window accepts **multiple handwritten group
   photos at once**, merges them in page order, and matches names one-to-one against
   the current roster:
-  - **C++ image front end + multi-pass voting**: the bundled Apache-2.0 binary
-    `ocr_native/bin/ocr_prep` (pure C++17, no third-party libs) removes ruled lines,
-    enhances local contrast, binarises adaptively, upscales 2× and adds a **projection
-    deskew pass** (new in 5.2 via `geometry.cpp`); each photo yields several enhanced
-    passes, aligned by circled group numbers and fused by roster-constrained voting
-    to correct single-pass handwriting errors.
-  - **Roster-constrained CTC decoding (new in 5.2, same model)**: reuses the raw logits
-    of the bundled PP-OCRv6 recogniser to score every roster name with CTC alignment;
-    it only rescues greedy-OCR misses inside deficit groups, requiring stable high
-    scores across ≥2 passes plus a clear margin over the runner-up. No retraining,
-    no network.
-  - **Ambiguity never gets guessed (new in 5.2)**: if a name receives ≥2 votes in two
-    different groups with too small a gap, it is left unmatched for review instead of
-    picking one; a unique strong CTC winner is required to settle it. This fixes
-    wrong-group mismatches where similar names merged into one person and rescues
-    garbled group leaders.
+  - **Lightweight native recogniser (new in 5.2)**: `ocr_mnn/` pairs PP-OCRv4 rec
+    (MNN int8 weights, recognition only, no detector) with native row slicing,
+    ruled-line removal, three-width sliding windows, roster-constrained CTC and
+    band layout grouping; measured 32/32 correct on two handwritten sample pages
+    with ~30 MiB peak RSS.
+  - **Roster-constrained, unique assignment**: only names in the current roster are
+    scored with CTC; each person joins at most one group, and confident matches
+    outside the detected bands are left unmatched for review instead of guessed.
   - **Roster switching no longer truncates (fixed in 5.2)**: switching from a larger
     profile to a smaller one and back preserves the roster and existing groups instead
     of clearing members / turning them ungrouped.
-  - **Roster-constrained, leader-first matching**: only names in the current roster are
-    considered; each group's leader is locked before members are assigned, so similar
-    names never jump to another group. The review also flags each group's headcount gap.
   - **Review dialog never auto-closes**: it lists every group and anyone not recognised;
     a teacher must review it. "Adopt" only fills the form — press Save to persist.
   - **No forced assignment**: unrecognised people stay ungrouped and are listed separately.
