@@ -10,6 +10,7 @@
 //    避免跨 CRT 的 operator delete 堆不匹配。
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace ocr_mnn {
@@ -40,17 +41,27 @@ struct WinBackendConfig {
     void* sharedContext = nullptr;
 };
 
-/// MSVC ScheduleConfig 布局（见 Interpreter.hpp 成员顺序）。
-struct WinScheduleConfig {
-    WinVec saveTensors;            // vector<string>
-    int type = 0;                  // MNN_FORWARD_CPU
-    int numThread = 1;
-    WinVec pathInputs;             // vector<string>
-    WinVec pathOutputs;            // vector<string>
-    int pathMode = 0;              // Path::Op
-    int backupType = 0;            // MNN_FORWARD_CPU
-    WinBackendConfig* backendConfig = nullptr;
+/// MSVC ScheduleConfig::Path 布局：两个 24B vector + 4B mode + 4B 尾部填充 = 56B。
+/// 必须保持嵌套结构体，不能把 mode 与后续字段拍平，否则编译器会少塞 4 字节填充。
+struct WinPath {
+    WinVec inputs;
+    WinVec outputs;
+    int mode = 0;                  // Path::Op
 };
+
+/// MSVC ScheduleConfig 完整布局（见 Interpreter.hpp 成员顺序，总计 104B）。
+struct WinScheduleConfig {
+    WinVec saveTensors;            // 0..24  vector<string>
+    int type = 0;                  // 24..28 MNN_FORWARD_CPU
+    int numThread = 1;             // 28..32
+    WinPath path;                  // 32..88  (56B)
+    int backupType = 0;            // 88..92  MNN_FORWARD_CPU
+    WinBackendConfig* backendConfig = nullptr;  // 96..104
+};
+static_assert(sizeof(WinPath) == 56, "MSVC ScheduleConfig::Path layout mismatch");
+static_assert(sizeof(WinScheduleConfig) == 104, "MSVC ScheduleConfig layout mismatch");
+static_assert(offsetof(WinScheduleConfig, backupType) == 88, "MSVC backupType offset mismatch");
+static_assert(offsetof(WinScheduleConfig, backendConfig) == 96, "MSVC backendConfig offset mismatch");
 
 // ---- MNN.dll 导出绑定（符号经 ocr_mnn/mnn_bridge.def 生成的导入库解析）----
 MnnNet* mnn_createFromFile(const char* path)
@@ -69,7 +80,8 @@ MnnTensor* mnn_getSessionOutput(MnnNet* net, const MnnSession* sess, const char*
     asm("?getSessionOutput@Interpreter@MNN@@QEAAPEAVTensor@2@PEBVSession@2@PEBD@Z");
 int mnn_runSession(const MnnNet* net, MnnSession* sess)
     asm("?runSession@Interpreter@MNN@@QEBA?AW4ErrorCode@2@PEAVSession@2@@Z");
-MnnTensor* mnn_tensor_ctor(const MnnTensor* src, int dimType, bool allocMemory)
+// C++ 构造函数不分配对象：调用方须先为 sizeof(MNN::Tensor) 分配内存作为 self(RCX)。
+MnnTensor* mnn_tensor_ctor(MnnTensor* self, const MnnTensor* src, int dimType, bool allocMemory)
     asm("??0Tensor@MNN@@QEAA@PEBV01@W4DimensionType@01@_N@Z");
 bool mnn_tensor_copyFromHost(MnnTensor* t, const MnnTensor* host)
     asm("?copyFromHostTensor@Tensor@MNN@@QEAA_NPEBV12@@Z");

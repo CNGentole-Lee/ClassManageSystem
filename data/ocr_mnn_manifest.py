@@ -5,7 +5,7 @@ Do not edit by hand: rebuild locally, then re-run the tool.
 
 ASSETS = {
     "ocr_mnn/bin/ocr_mnn_cli": ("a6172d87735491dde49144234f7db837bbf82a0d2ae6616241e8f88f849835e2", 140224),
-    "ocr_mnn/bin/ocr_mnn_cli.exe": ("509a95e9a3f4ea5a227608e3ee153bc5af0525f20fc6726c24b21b41c0eae708", 1139200),
+    "ocr_mnn/bin/ocr_mnn_cli.exe": ("064de5afafb5d377715da896cdf70c3a7c2217f439c8f5b4db33aac5003d1fa7", 1139200),
     "ocr_mnn/lib/libMNN.dylib": ("b9a157d07dc2dc590e344b6be52dd30ec35d7e10c4634cae6406dca8c822e635", 6425488),
     "ocr_mnn/lib/MNN.dll": ("9ec2bcbb55619249302dccb8c1d31eef9ae436a457cd4e9a57ff1b40d9c4a17a", 8483840),
     "ocr_mnn/lib/libjpeg.8.dylib": ("ba443ab927f74073087020ce45ed61508f892d4b1ed40df1024ff1c4db1cc5e9", 470560),

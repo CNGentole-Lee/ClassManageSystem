@@ -187,6 +187,7 @@ jobs:
           # 否则按「本地手动 ad-hoc dmg」处理，不阻塞、不覆盖 Release 上的 macOS 资产。
           mac_id=""; mac_ok=false; macos_source="manual"
           IFS=$'\t' read -r m_id m_status < <(latest build-macos.yml) || true
+          mac_id="${m_id:-}"
           if [ -n "$m_id" ] && [ "$(build_job_conclusion "$m_id")" = "success" ]; then
             mac_id="$m_id"; mac_ok=true; macos_source="ci"
             echo "found successful macOS CI run $mac_id for $SHA"

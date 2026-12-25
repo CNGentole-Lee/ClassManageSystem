@@ -51,8 +51,12 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     mnn_resizeSession(net_, session_);
     cur_w_ = W;
     out_ = mnn_getSessionOutput(net_, session_, nullptr);
-    host_in_ = reinterpret_cast<MnnTensorT*>(mnn_tensor_ctor(in_, kDimCaffe, true));
-    host_out_ = reinterpret_cast<MnnTensorT*>(mnn_tensor_ctor(out_, kDimCaffe, true));
+    host_in_ = reinterpret_cast<MnnTensorT*>(
+        mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
+                        in_, kDimCaffe, true));
+    host_out_ = reinterpret_cast<MnnTensorT*>(
+        mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
+                        out_, kDimCaffe, true));
     if (!host_in_ || !host_out_) return false;
 #else
     net_.reset(MNN::Interpreter::createFromFile(model_path.c_str()));
@@ -99,8 +103,12 @@ bool RecEngine::run(const float* chw, int W) {
         mnn_resizeTensor(net_, in_, &shape_);
         mnn_resizeSession(net_, session_);
         out_ = mnn_getSessionOutput(net_, session_, nullptr);
-        host_in_ = reinterpret_cast<MnnTensorT*>(mnn_tensor_ctor(in_, kDimCaffe, true));
-        host_out_ = reinterpret_cast<MnnTensorT*>(mnn_tensor_ctor(out_, kDimCaffe, true));
+        host_in_ = reinterpret_cast<MnnTensorT*>(
+            mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
+                            in_, kDimCaffe, true));
+        host_out_ = reinterpret_cast<MnnTensorT*>(
+            mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
+                            out_, kDimCaffe, true));
 #else
         auto* in0 = net_->getSessionInput(session_, nullptr);
         net_->resizeTensor(in0, {1, CHANNELS, H, W});
