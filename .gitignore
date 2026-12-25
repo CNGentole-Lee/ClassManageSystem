@@ -327,12 +327,12 @@ names.ini.tmp
 /ocr_native/bin/ocr_prep_test.exe
 /ocr_native/_cmake/
 
-# ocr_mnn 的编译产物与随包模型（模型与字典由构建脚本下载，不入库）
-/ocr_mnn/bin/
-/ocr_mnn/model/
-/ocr_mnn/lib/
+# ocr_mnn 的本地预编译资产（二进制/DLL/dylib/模型/字典）必须随仓库提交，
+# 因为 Windows CI 不编译 C++、只校验清单并打包；仅忽略临时构建目录与调试符号。
+!/ocr_mnn/lib/
 /ocr_mnn/build_zig/
 /ocr_mnn/_cmake/
+/ocr_mnn/bin/*.pdb
 
 # 广告素材与生成脚本：本地保留，不入库
 marketing/
