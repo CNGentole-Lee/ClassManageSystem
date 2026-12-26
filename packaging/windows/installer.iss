@@ -1,0 +1,88 @@
+; Inno Setup 6 script for ClassManageSystem (Windows 7 legacy build).
+;
+; Build:
+;   iscc packaging\windows\installer.iss /DRepoRoot=<abs repo root> /DMyAppVersion=1.0.0-legacy
+;
+; Expects PyInstaller output at dist\ClassManageSystem\ (onedir build).
+;
+; Design notes:
+;   * per-user install (PrivilegesRequired=lowest): no admin rights needed,
+;     which matters on locked-down school machines.
+;   * Qt DLLs stay as separate files inside the install directory, so users can
+;     replace them (LGPL v3 section 4(d)).
+;   * the LICENSE page is shown before installation (Apache-2.0 requires
+;     shipping the license text; NOTICE and THIRD-PARTY-NOTICES are installed
+;     next to the app).
+
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0-legacy"
+#endif
+
+; 仓库根目录由调用方以绝对路径传入：
+;   ISCC.exe /DRepoRoot=D:\path\to\repo packaging\windows\installer.iss
+; 不能用 "..\.." 推导 —— Inno 不会规范化，通配符会匹配失败。
+#ifndef RepoRoot
+  #error RepoRoot is required. Pass /DRepoRoot=<absolute path to the repo root>.
+#endif
+
+#define MyAppName "ClassManageSystem"
+#define MyAppDisplayName "Class Management Terminal (Windows 7 Legacy)"
+#define MyAppPublisher "Gentole Lee"
+#define MyAppExeName "ClassManageSystem.exe"
+#define MyAppId "{{8F2A5C1E-7B34-4D9A-9E61-2C7B4F0A6D15}"
+
+[Setup]
+AppId={#MyAppId}
+AppName={#MyAppDisplayName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppDisplayName} {#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+DefaultDirName={localappdata}\Programs\{#MyAppName}-legacy
+DefaultGroupName={#MyAppDisplayName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir={#RepoRoot}\dist
+OutputBaseFilename=ClassManageSystem-{#MyAppVersion}-Setup
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+SetupIconFile={#SourcePath}\app.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
+LicenseFile={#RepoRoot}\LICENSE
+ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed=x64compatible
+; 安装前先请老师关闭正在运行的程序，否则 Windows 锁住 exe/dll，
+; Inno 会跳过这些文件，装完还是旧运行时。
+CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll
+RestartApplications=no
+
+; Inno 只会覆盖"新版里有"的文件，不会删除旧版残留。
+; 这里先把整个运行时删掉再铺新版 —— 保证全量替换。
+; 只删程序自己的运行时目录；Data/、config.dat 等数据一律不动。
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\native"
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
+
+[Files]
+Source: "{#RepoRoot}\dist\ClassManageSystem\*"; DestDir: "{app}"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RepoRoot}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#RepoRoot}\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#RepoRoot}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{cm:UninstallProgram,{#MyAppDisplayName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; \
+    Description: "{cm:LaunchProgram,{#MyAppDisplayName}}"; \
+    Flags: nowait postinstall skipifsilent

@@ -1,0 +1,178 @@
+name: build-windows-legacy
+
+# Windows 7 专用版（win7-legacy 分支）构建与发布。
+#
+# 只做 Windows：这条分支就是为 Windows 7 老机准备的，不发 macOS 包。
+# 产物两个：
+#   ClassManageSystem-1.0.0-legacy-Setup.exe    Inno Setup 安装包（免管理员，按用户安装）
+#   ClassManageSystem-1.0.0-legacy-portable.zip  解压即用
+#
+# 触发：
+#   * push 到 win7-legacy 分支 → 只构建 + 上传 artifact，不发版
+#   * push tag v*-legacy（例如 v1.0.0-legacy）→ 构建并挂到该 tag 的 Release
+#
+# 刻意不用主线那套：
+#   * Python 3.8（3.9 起官方不再支持 Win7）
+#   * PySide2 5.15.2.1（Win7 能跑的最后一个 PySide 大版本）
+#   * cryptography 42.0.7（最后一个还发 Win7 wheel 的版本）
+#   * PyInstaller 5.13.2（最后一个支持 Win7 的版本）
+#
+# 主线的 release.yml 只监听 build-windows-installer / build-macos-app 两个
+# workflow，本 workflow 名字不同，不会被主线 release 流程误触发。
+
+on:
+  push:
+    branches: [win7-legacy]
+    tags: ["v*-legacy"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  QT_QPA_PLATFORM: offscreen
+  PYTHONUNBUFFERED: "1"
+  LEGACY_VERSION: "1.0.0-legacy"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.8 (last version supporting Windows 7)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+          architecture: x64
+          cache: pip
+
+      - name: Install dependencies (Win7-compatible pins)
+        run: |
+          python -m pip install --upgrade "pip<24.1" setuptools wheel
+          pip install ^
+            "PySide2==5.15.2.1" ^
+            "cryptography==42.0.7" ^
+            "cffi==1.17.1" ^
+            "pypinyin==0.51.0" ^
+            "pyinstaller==5.13.2"
+
+      - name: Static migration check (no PySide6 / py3.8 syntax)
+        run: python tests/static_migration_check.py
+
+      - name: Verify native modules are present and pinned
+        shell: pwsh
+        run: |
+          foreach ($name in @("cmd_sign.exe", "cmd_verify.exe")) {
+            $p = "src\native\$name"
+            if (-not (Test-Path $p)) { throw "$name 缺失：安装包必须包含两个原生模块" }
+            "{0}: {1:N0} bytes" -f $name, (Get-Item $p).Length
+            & $p selftest
+            if ($LASTEXITCODE -ne 0) { throw "$name selftest failed" }
+          }
+
+      - name: Verify bundled native hashes match the pinned manifest
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, re, sys
+
+          manifest = pathlib.Path("src/namepicker/native_manifest.py").read_text(encoding="utf-8")
+          pinned = set(re.findall(r"[0-9a-f]{64}", manifest))
+          bad = []
+          for name in ("cmd_sign.exe", "cmd_verify.exe"):
+              path = pathlib.Path("src/native") / name
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if digest not in pinned:
+                  bad.append(f"{name}: hash {digest} not in the pinned manifest")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("native binaries match the pinned manifest")
+          PY
+
+      - name: PyInstaller (onedir)
+        run: pyinstaller packaging/windows/legacy.spec --noconfirm --clean
+
+      - name: Verify PyInstaller produced a directory package
+        shell: pwsh
+        run: |
+          $dir = "dist\ClassManageSystem"
+          if (-not (Test-Path $dir -PathType Container)) {
+            "dist contents:"
+            if (Test-Path dist) { Get-ChildItem dist | ForEach-Object { "  " + $_.Name } }
+            throw "dist\ClassManageSystem was not produced (spec must be ONEFILE = False)."
+          }
+          $exe = Join-Path $dir "ClassManageSystem.exe"
+          if (-not (Test-Path $exe)) { throw "ClassManageSystem.exe missing in $dir" }
+          foreach ($name in @("cmd_sign.exe", "cmd_verify.exe")) {
+            $native = Join-Path $dir "native\$name"
+            if (-not (Test-Path $native)) { throw "native module missing in the package: $native" }
+          }
+          if (-not (Test-Path (Join-Path $dir "resources\data\ja_on.json"))) {
+            throw "resources\data missing in the package"
+          }
+          "directory package OK: $dir"
+          "  size: {0:N1} MB" -f ((Get-ChildItem $dir -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          # ISCC 可能在 Program Files 或 Program Files (x86)，两个都找一遍
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found in Program Files" }
+          "ISCC: $iscc"
+          # /D 定义必须放在脚本路径之前；RepoRoot 必须传绝对路径
+          $root = $env:GITHUB_WORKSPACE
+          "RepoRoot: $root"
+          & $iscc "/DRepoRoot=$root" "/DMyAppVersion=$env:LEGACY_VERSION" "packaging\windows\installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Get-ChildItem dist\*.exe | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+
+      - name: Build portable zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\ClassManageSystem\* `
+            -DestinationPath "dist\ClassManageSystem-$env:LEGACY_VERSION-portable.zip" -Force
+
+      - name: Show checksums
+        shell: pwsh
+        run: |
+          Get-FileHash dist\*.exe, dist\*.zip -Algorithm SHA256 |
+            ForEach-Object { "{0}  {1}" -f $_.Hash, (Split-Path $_.Path -Leaf) }
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClassManageSystem-windows-x64-legacy
+          path: |
+            dist/*Setup.exe
+            dist/*portable.zip
+          if-no-files-found: error
+
+      - name: Attach to Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*Setup.exe
+            dist/*portable.zip
+          generate_release_notes: true
+          body: |
+            Windows 7 专用版（win7-legacy 分支）。
+
+            - `ClassManageSystem-${{ env.LEGACY_VERSION }}-Setup.exe`：Inno Setup 安装包，按用户安装，不需要管理员权限。
+            - `ClassManageSystem-${{ env.LEGACY_VERSION }}-portable.zip`：解压即用。
+
+            相对主线砍掉的东西（详见各语言 README）：
+            拍照 OCR 抽名（PP-OCRv4 + MNN）、花名册表格导入（TXT/CSV/XLSX/XLS）、
+            抽取历史的 Model/View 优化、简体中文 CJK 字体、读音查询 CLI 工具。
+
+            运行环境：Windows 7 SP1 x64（需要 KB2999226 的 UCRT）、Python 3.8 + PySide2 5.15。
