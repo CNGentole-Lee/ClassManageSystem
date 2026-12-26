@@ -20,10 +20,15 @@ import urllib.request
 
 #: 仓库与地址都写死；换仓库需要重新发版，这是故意的
 DEFAULT_REPO = "CNGentole-Lee/ClassManageSystem"
-#: 跟随最新一次发布：同 Tag 覆盖、换 Tag 都能拿到新文件
-DEFAULT_CHECK_URL = "https://github.com/{repo}/releases/latest/download/version.json"
-RELEASE_PAGE = "https://github.com/{repo}/releases/latest"
-ASSET_URL = "https://github.com/{repo}/releases/latest/download/{asset}"
+#: legacy 分支专用的发布 tag。legacy 是独立的一条线：主线发新版时
+#: 不应该把 Win7 用户提示到主线上去（主线要求 Win10+，装上就废）。
+#: 所以 legacy 只认自己的 tag，不跟随 latest。
+LEGACY_TAG = "v1.0.0-legacy"
+DEFAULT_CHECK_URL = "https://github.com/{repo}/releases/download/{tag}/version.json"
+RELEASE_PAGE = "https://github.com/{repo}/releases/tag/{tag}"
+ASSET_URL = "https://github.com/{repo}/releases/download/{tag}/{asset}"
+#: legacy 不做自动更新检查（见 load_config）；这是有意为之。
+AUTO_UPDATE_ENABLED = False
 
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 ASSET_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
@@ -116,7 +121,9 @@ def config_path() -> str:
 def load_config() -> dict:
     """读 update.json；缺失或损坏时用默认值。"""
     cfg = {
-        "enabled": True,
+        # legacy 不做自动更新检查：主线更新要求 Win10+，在 Win7 上提示升级
+        # 只会把老师引到装不上的版本。要看新版本请自己打开 legacy 的发布页。
+        "enabled": AUTO_UPDATE_ENABLED,
         "repo": DEFAULT_REPO,
         "proxy": "",
         "check_url": DEFAULT_CHECK_URL,
@@ -136,7 +143,8 @@ def load_config() -> dict:
 
 
 def check_url(cfg: dict) -> str:
-    return str(cfg.get("check_url") or DEFAULT_CHECK_URL).format(repo=cfg["repo"])
+    return str(cfg.get("check_url") or DEFAULT_CHECK_URL).format(
+        repo=cfg["repo"], tag=LEGACY_TAG)
 
 
 def check_urls(cfg: dict) -> list[str]:
@@ -235,11 +243,12 @@ def download_url(cfg: dict, remote: dict) -> str:
     name = asset_name(remote)
     if not name:
         return ""
-    return _proxy_prefix(cfg) + ASSET_URL.format(repo=cfg["repo"], asset=name)
+    return _proxy_prefix(cfg) + ASSET_URL.format(
+        repo=cfg["repo"], tag=LEGACY_TAG, asset=name)
 
 
 def release_page(cfg: dict) -> str:
-    return RELEASE_PAGE.format(repo=cfg["repo"])
+    return RELEASE_PAGE.format(repo=cfg["repo"], tag=LEGACY_TAG)
 
 
 def proxy_prefix(cfg: dict) -> str:

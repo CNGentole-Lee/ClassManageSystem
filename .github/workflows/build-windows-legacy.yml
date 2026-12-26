@@ -17,6 +17,9 @@ name: build-windows-legacy
 #   * cryptography 42.0.7（最后一个还发 Win7 wheel 的版本）
 #   * PyInstaller 5.13.2（最后一个支持 Win7 的版本）
 #
+# pypinyin 不装：源码已 vendor 进 src/vendor/pypinyin（0.51.0，MIT），
+# 运行时从那里加载（见 src/namepicker/ja_name.py 的 _get_pinyin）。
+#
 # 主线的 release.yml 只监听 build-windows-installer / build-macos-app 两个
 # workflow，本 workflow 名字不同，不会被主线 release 流程误触发。
 
@@ -57,7 +60,6 @@ jobs:
             "PySide2==5.15.2.1" ^
             "cryptography==42.0.7" ^
             "cffi==1.17.1" ^
-            "pypinyin==0.51.0" ^
             "pyinstaller==5.13.2"
 
       - name: Static migration check (no PySide6 / py3.8 syntax)

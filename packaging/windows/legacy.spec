@@ -84,9 +84,10 @@ def resources() -> list:
         # 一键还原用的原始副本（gzip）
         (os.path.join(SRC, "namepicker", "native_backup"), "native"),
         # vendor 的 pypinyin 是动态 import（见 ja_name._get_pinyin），
-        # PyInstaller 静态分析看不到，必须显式随包；含词库 JSON 与 MIT 许可证。
-        # 故意不加 hiddenimports：让 pypinyin 只从这里的源码目录加载，
-        # 这样 phrases_dict.py 用 __file__ 找 JSON 才能命中；塞进 PYZ 反而找不到词库。
+        # PyInstaller 静态分析看不到，必须显式随包；含词库与 MIT 许可证。
+        # 这里放的是 0.51.0（Python 3.8 兼容，词库是内联 .py，不依赖外部 JSON），
+        # 不是主线的 0.55.0。故意不加 hiddenimports：让 pypinyin 只从这里的
+        # 源码目录加载，词库与包版本必须一致。
         (os.path.join(SRC, "vendor", "pypinyin"), "vendor/pypinyin"),
     ]
     return data
@@ -98,8 +99,8 @@ a = Analysis(
     binaries=require_native(),
     datas=resources(),
     # 故意不加 hiddenimports：vendor/pypinyin 是动态 import（见 ja_name._get_pinyin），
-    # 只能从上面的 datas 源码目录加载（phrases_dict.py 用 __file__ 找 JSON，
-    # 塞进 PYZ 反而找不到词库）。PyInstaller 会对找不到的 pypinyin 报一个
+    # 只能从上面的 datas 源码目录加载（词库是内联 .py，与包版本必须一致，
+    # 塞进 PYZ 反而对不上）。PyInstaller 会对找不到的 pypinyin 报一个
     # "hidden import not found" 警告，属预期，不影响运行。
     hiddenimports=[],
     hookspath=[],

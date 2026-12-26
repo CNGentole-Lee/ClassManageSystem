@@ -70,6 +70,4 @@ def auto_discover():
         cyrillic,
         wadegiles,
         others,
-        gwoyeu,
-        braille_mainland,
     )
