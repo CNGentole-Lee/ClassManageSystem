@@ -56,11 +56,22 @@
 
 <p align="right"><a href="#english">English version ↓</a></p>
 
-> **Windows 7 老机？** 主线要求 Windows 10+。
-> 请用 Win7 专用版：[ClassManageSystem v1.0.0-win7welcome](https://github.com/CNGentole-Lee/ClassManageSystem-win7-legacy/releases/tag/v1.0.0-win7welcome) →
+## 安装
+
+**下载：[Release V5.2.0](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.0)** —— 点进去选对应系统的文件：
+
+- [ClassManageSystem-5.2.0-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-Setup.exe) —— Windows 安装包，按用户安装，不需要管理员权限
+- [ClassManageSystem-5.2.0-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-portable.zip) —— Windows 解压即用
+- [ClassManageSystem-5.2.0-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-macos.dmg) —— macOS 安装包，打开后把应用拖进「应用程序」
+
+## 运行要求
+
+- Windows 10 及以上 / macOS 11 及以上
+- Windows 7 老机请用：[ClassManageSystem v1.0.0-win7welcome](https://github.com/CNGentole-Lee/ClassManageSystem-win7-legacy/releases/tag/v1.0.0-win7welcome) →
 
 ## 目录
 
+- [安装](#安装)
 - [截图](#截图)
 - [它解决什么问题](#它解决什么问题)
 - [功能特性](#功能特性)
@@ -1229,9 +1240,6 @@ cffi（MIT-0）、pycparser（BSD-3-Clause）、原生模块调用的第三方�
 
 <a id="english"></a>
 
-> **Running Windows 7?** The main line needs Windows 10+.
-> Use the Win7 build: [ClassManageSystem v1.0.0-win7welcome](https://github.com/CNGentole-Lee/ClassManageSystem-win7-legacy/releases/tag/v1.0.0-win7welcome) →
-
 # English
 
 <p align="right"><a href="#chinese">中文版 ↑</a></p>
@@ -1241,8 +1249,22 @@ A floating random-name picker with group scoring for classroom teaching.
 full-screen presentation** — you can pick students, draw several at once, and add
 or subtract group points while PowerPoint stays in full screen.
 
+## Install
+
+**Download: [Release V5.2.0](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.0)** — pick the file for your system:
+
+- [ClassManageSystem-5.2.0-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-Setup.exe) — Windows installer, per-user, no admin rights needed
+- [ClassManageSystem-5.2.0-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-portable.zip) — Windows portable, unzip and run
+- [ClassManageSystem-5.2.0-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-macos.dmg) — macOS disk image, drag the app into Applications
+
+## System requirements
+
+- Windows 10 or later / macOS 11 or later
+- Running Windows 7? Use [ClassManageSystem v1.0.0-win7welcome](https://github.com/CNGentole-Lee/ClassManageSystem-win7-legacy/releases/tag/v1.0.0-win7welcome) →
+
 ## Contents
 
+- [Install](#install)
 - [Screenshots](#en-screenshots)
 - [The problem it solves](#en-problem)
 - [Features](#en-features)

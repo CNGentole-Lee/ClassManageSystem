@@ -17,8 +17,20 @@
 
 - [中文 / English README](README.md) — 一つのファイルに中国語版と英語版の両方が入っています。**英語版が正式版**です。
 
-> **Windows 7 の旧機ですか？** 本体は Windows 10+ が必要です。
-> Win7 専用版はこちら：[ClassManageSystem v1.0.0-win7welcome](https://github.com/CNGentole-Lee/ClassManageSystem-win7-legacy/releases/tag/v1.0.0-win7welcome) →
+<a id="ja-install"></a>
+
+## インストール
+
+**ダウンロード：[Release V5.2.0](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.0)** — OS に合うファイルを選んでください：
+
+- [ClassManageSystem-5.2.0-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-Setup.exe) — Windows インストーラ、ユーザー単位・管理者権限不要
+- [ClassManageSystem-5.2.0-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-portable.zip) — Windows ポータブル版、解凍して実行
+- [ClassManageSystem-5.2.0-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-macos.dmg) — macOS 版、アプリを「アプリケーション」へドラッグ
+
+## 動作条件
+
+- Windows 10 以降 / macOS 11 以降
+- Windows 7 の旧機は [ClassManageSystem v1.0.0-win7welcome](https://github.com/CNGentole-Lee/ClassManageSystem-win7-legacy/releases/tag/v1.0.0-win7welcome) →
 
 ---
 
@@ -26,6 +38,7 @@
 
 ## 目次
 
+- [インストール](#ja-install)
 - [スクリーンショット](#ja-screenshots)
 - [どんな問題を解決するか](#ja-problem)
 - [機能](#ja-features)
