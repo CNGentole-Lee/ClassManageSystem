@@ -17,6 +17,9 @@
 
 - [中文 / English README](README.md) — 一つのファイルに中国語版と英語版の両方が入っています。**英語版が正式版**です。
 
+> **Windows 7 の旧機ですか？** 本体は Windows 10+ が必要です。
+> Win7 専用版はこちら：[ClassManageSystem v1.0.0-legacy](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/v1.0.0-legacy) →
+
 ---
 
 <a id="ja-toc"></a>
@@ -170,6 +173,11 @@
 
 - Windows 10 以降（主要ターゲット）、macOS 11 以降。**Linux 版はありません**（ELF バイナリを提供せず、長期的に保留中）。
 - Python 3.10 以降、PySide6、cryptography（ソースから実行する場合のみ必要）。
+- **Windows 7 の方は legacy ブランチへ**：本体は Win10+ が必要で、インストールできません。
+  Win7 専用版（`v1.0.0-legacy`、Python 3.8 + PySide2、AVX なしでも動作）はこちら：
+  [ClassManageSystem v1.0.0-legacy（Win7）](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/v1.0.0-legacy) — 写真 OCR 抽選、名簿の表ファイル取り込み、
+  抽選履歴パネルは削除されており、それ以外は本体と同一です。詳細は各言語の
+  [README](https://github.com/CNGentole-Lee/ClassManageSystem/tree/win7-legacy) を参照。
 - **ネイティブモジュール** `native/cmd_sign` と `native/cmd_verify`（Windows は `.exe` 付き）は
   ソース実行時に必要です。ない場合は「読み取り専用＋ステータスバー表示」に縮退し、クラッシュしません。
   バイナリはプログラムに同梱されており、自分でビルドする必要はありません。

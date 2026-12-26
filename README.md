@@ -56,6 +56,9 @@
 
 <p align="right"><a href="#english">English version ↓</a></p>
 
+> **Windows 7 老机？** 主线要求 Windows 10+。
+> 请用 Win7 专用版：[ClassManageSystem v1.0.0-legacy](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/v1.0.0-legacy) →
+
 ## 目录
 
 - [截图](#截图)
@@ -225,6 +228,10 @@
 
 - Windows 10 及以上（主要目标平台）、macOS 11 及以上。**不提供 Linux 版本**（无 ELF 二进制，长期搁置）。
 - Python 3.10+、PySide6、cryptography（仅源码运行需要）。
+- **Windows 7 用户请走 legacy 分支**：主线要求 Win10+，装不上。
+  Win7 专用版（`v1.0.0-legacy`，Python 3.8 + PySide2，无 AVX 也能跑）在这里下载：
+  [ClassManageSystem v1.0.0-legacy（Win7）](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/v1.0.0-legacy) —— 相对主线砍掉了拍照 OCR 抽名、花名册表格导入与抽取历史面板，
+  其余功能一致，详见该分支的 [三语 README](https://github.com/CNGentole-Lee/ClassManageSystem/tree/win7-legacy)。
 - **原生模块** `native/cmd_sign` 与 `native/cmd_verify`（Windows 加 `.exe`）：源码运行时必须存在，
   否则程序降级为「只读 + 状态栏提示」，不会崩溃。二进制随程序发布，无需自行构建。
 
@@ -1222,6 +1229,9 @@ cffi（MIT-0）、pycparser（BSD-3-Clause）、原生模块调用的第三方�
 
 <a id="english"></a>
 
+> **Running Windows 7?** The main line needs Windows 10+.
+> Use the Win7 build: [ClassManageSystem v1.0.0-legacy](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/v1.0.0-legacy) →
+
 # English
 
 <p align="right"><a href="#chinese">中文版 ↑</a></p>
@@ -1440,6 +1450,11 @@ teacher stays in full-screen slides and interacts with the app like a remote con
 - Windows 10 or later (primary target), macOS 11 or later. **No Linux build is
   provided** (no ELF binary; Linux support is shelved indefinitely).
 - Python 3.10+, PySide6 and cryptography (only needed when running from source).
+- **Windows 7 users: use the legacy branch.** The main line needs Win10+ and will not
+  install there. The Win7 build (`v1.0.0-legacy`, Python 3.8 + PySide2, runs without AVX)
+  is here: [ClassManageSystem v1.0.0-legacy (Win7)](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/v1.0.0-legacy) — it drops photo-OCR picking,
+  roster spreadsheet import and the pick-history panel; everything else matches. See
+  its [trilingual README](https://github.com/CNGentole-Lee/ClassManageSystem/tree/win7-legacy).
 - The **native modules** `native/cmd_sign` and `native/cmd_verify` (`.exe` on Windows) must exist when running
   from source; without it the app degrades to read-only with a status-bar notice and does
   not crash. Binaries ship with the app; no build is needed.
