@@ -23,6 +23,7 @@ ASSETS = [
     "ocr_mnn/bin/ocr_mnn_cli",
     "ocr_mnn/lib/libMNN.dylib",
     "ocr_mnn/lib/MNN.dll",
+    "ocr_mnn/lib/MNN.lib",
     "ocr_mnn/lib/libjpeg.8.dylib",
     "ocr_mnn/lib/jpeg62.dll",
     "ocr_mnn/model/rec_w8a.mnn",

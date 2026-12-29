@@ -35,11 +35,8 @@ std::vector<uint16_t> utf8_codepoints(const std::string& s) {
 }  // namespace
 
 bool RecEngine::init(const std::string& model_path, const std::string& dict_path) {
-    const bool dbg = std::getenv("OCR_MNN_DEBUG") != nullptr;
-    if (dbg) std::fprintf(stderr, "init: createFromFile\n");
     net_.reset(MNN::Interpreter::createFromFile(model_path.c_str()));
     if (!net_) return false;
-    if (dbg) std::fprintf(stderr, "init: createSession\n");
     MNN::ScheduleConfig cfg;
     cfg.type = MNN_FORWARD_CPU;
     cfg.numThread = 1;
@@ -48,41 +45,15 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     bc.power = MNN::BackendConfig::Power_Low;
     bc.precision = MNN::BackendConfig::Precision_Low;
     cfg.backendConfig = &bc;
-    // Session_Memory_Collect 在 Windows + MSVC 上可能让 createSession 长时间
-    // 卡在静态内存回收；int8 模型 + 320x48 输入本身就把 RSS 压在 ~30 MiB，
-    // 不依赖这个 mode，这里保持默认以避开该问题。
-    // 诊断：与旧版逐字节相同的 104B POD ScheduleConfig（MSVC STL 布局若与
-    // MNN.dll 编译时的 STL 不一致，官方 cfg 会让 createSession 卡死）。
-    struct PodVec { const void* a, *b, *c; };
-    struct PodBackend { int memory, power, precision; void* shared; };
-    struct PodPath { PodVec inputs, outputs; int mode; int pad; };
-    struct PodCfg {
-        PodVec saveTensors;
-        int type, numThread;
-        PodPath path;
-        int backupType, pad;
-        PodBackend* backendConfig;
-    };
-    PodBackend pbc{2, 2, 2, nullptr};
-    PodCfg pc{};
-    pc.type = 0;
-    pc.numThread = 1;
-    pc.path.mode = 0;
-    pc.backupType = 0;
-    pc.backendConfig = &pbc;
-    if (dbg) std::fprintf(stderr, "init: before createSession (POD cfg %zuB)\n", sizeof(pc));
-    session_ = net_->createSession(*reinterpret_cast<const MNN::ScheduleConfig*>(&pc));
+    net_->setSessionMode(MNN::Interpreter::Session_Memory_Collect);
+    session_ = net_->createSession(cfg);
     if (!session_) return false;
-    if (dbg) std::fprintf(stderr, "init: resizeTensor\n");
     auto* in = net_->getSessionInput(session_, nullptr);
     net_->resizeTensor(in, {1, CHANNELS, H, W});
-    if (dbg) std::fprintf(stderr, "init: resizeSession\n");
     net_->resizeSession(session_);
     cur_w_ = W;
-    if (dbg) std::fprintf(stderr, "init: host tensors\n");
-    host_in_ = MNN::Tensor::createHostTensorFromDevice(in, false);
-    host_out_ = MNN::Tensor::createHostTensorFromDevice(net_->getSessionOutput(session_, nullptr), false);
-    if (dbg) std::fprintf(stderr, "init: done\n");
+    host_in_.reset(new MNN::Tensor(in, MNN::Tensor::CAFFE));
+    host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
 
     std::ifstream f(dict_path);
     if (!f) return false;
@@ -104,16 +75,16 @@ bool RecEngine::run(const float* chw, int W) {
         auto* in0 = net_->getSessionInput(session_, nullptr);
         net_->resizeTensor(in0, {1, CHANNELS, H, W});
         net_->resizeSession(session_);
-        host_in_ = MNN::Tensor::createHostTensorFromDevice(in0, false);
-        host_out_ = MNN::Tensor::createHostTensorFromDevice(net_->getSessionOutput(session_, nullptr), false);
+        host_in_.reset(new MNN::Tensor(in0, MNN::Tensor::CAFFE));
+        host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
         cur_w_ = W;
     }
     auto* in = net_->getSessionInput(session_, nullptr);
     std::copy(chw, chw + (size_t)CHANNELS * H * W, host_in_->host<float>());
-    in->copyFromHostTensor(host_in_);
+    in->copyFromHostTensor(host_in_.get());
     if (net_->runSession(session_) != MNN::NO_ERROR) return false;
     auto* o = net_->getSessionOutput(session_, nullptr);
-    return o->copyToHostTensor(host_out_);
+    return o->copyToHostTensor(host_out_.get());
 }
 
 const float* RecEngine::last_probs(int& T, int& C) const {

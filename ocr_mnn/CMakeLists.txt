@@ -5,18 +5,9 @@ project(ocr_mnn_cli LANGUAGES CXX)
 # 依赖：
 #   * include/MNN/*.hpp —— MNN 3.6.0 官方头文件（Apache-2.0，随仓库）
 #   * MNN.dll           —— MNN 3.6.0 官方 Windows x64 DLL（随仓库）
-#   * mnn_msvc.def      —— MSVC 修饰名导出表，由 MSVC lib.exe 生成 MNN.lib
+#   * lib/MNN.lib       —— 官方 3.6.0 Dynamic/MD 导入库（与 MNN.dll 同源）
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-add_custom_command(
-    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
-    COMMAND lib.exe /nologo /machine:x64
-            /def:"${CMAKE_CURRENT_SOURCE_DIR}/mnn_msvc.def"
-            /out:"${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mnn_msvc.def"
-    COMMENT "Generate MSVC import library MNN.lib from mnn_msvc.def")
-add_custom_target(mnn_import_lib DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib")
 
 add_executable(ocr_mnn_cli
     main.cpp
@@ -30,12 +21,11 @@ target_include_directories(ocr_mnn_cli PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${JPEG_ROOT}/include")
 target_link_libraries(ocr_mnn_cli PRIVATE
-    "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/MNN.lib"
     ole32
     uuid)
 set_target_properties(ocr_mnn_cli PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
-add_dependencies(ocr_mnn_cli mnn_import_lib)
 foreach(_cfg RELEASE DEBUG RELWITHDEBINFO MINSIZEREL)
     set_target_properties(ocr_mnn_cli PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY_${_cfg} "${CMAKE_CURRENT_SOURCE_DIR}/bin")
