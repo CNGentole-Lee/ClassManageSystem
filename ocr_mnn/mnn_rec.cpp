@@ -51,8 +51,27 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     // Session_Memory_Collect 在 Windows + MSVC 上可能让 createSession 长时间
     // 卡在静态内存回收；int8 模型 + 320x48 输入本身就把 RSS 压在 ~30 MiB，
     // 不依赖这个 mode，这里保持默认以避开该问题。
-    if (dbg) std::fprintf(stderr, "init: before createSession (no setSessionMode)\n");
-    session_ = net_->createSession(cfg);
+    // 诊断：与旧版逐字节相同的 104B POD ScheduleConfig（MSVC STL 布局若与
+    // MNN.dll 编译时的 STL 不一致，官方 cfg 会让 createSession 卡死）。
+    struct PodVec { const void* a, *b, *c; };
+    struct PodBackend { int memory, power, precision; void* shared; };
+    struct PodPath { PodVec inputs, outputs; int mode; int pad; };
+    struct PodCfg {
+        PodVec saveTensors;
+        int type, numThread;
+        PodPath path;
+        int backupType, pad;
+        PodBackend* backendConfig;
+    };
+    PodBackend pbc{2, 2, 2, nullptr};
+    PodCfg pc{};
+    pc.type = 0;
+    pc.numThread = 1;
+    pc.path.mode = 0;
+    pc.backupType = 0;
+    pc.backendConfig = &pbc;
+    if (dbg) std::fprintf(stderr, "init: before createSession (POD cfg %zuB)\n", sizeof(pc));
+    session_ = net_->createSession(*reinterpret_cast<const MNN::ScheduleConfig*>(&pc));
     if (!session_) return false;
     if (dbg) std::fprintf(stderr, "init: resizeTensor\n");
     auto* in = net_->getSessionInput(session_, nullptr);
