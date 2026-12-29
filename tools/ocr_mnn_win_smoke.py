@@ -140,28 +140,39 @@ def main():
             env["PATH"] = lib + os.pathsep + env.get("PATH", "")
 
         cmd = [exe, "--names-file", names_file, "--model", model,
-               "--dict", dictionary, "--image", image]
+               "--dict", dictionary, "--image", image, "--width", "200"]
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120,
-                                  encoding="utf-8", errors="replace", env=env)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, env=env)
+            try:
+                out, err = proc.communicate(timeout=45)
+                code = proc.returncode
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                out, err = proc.communicate()
+                print("    CLI stderr before timeout:", (err or b"").decode("utf-8", "replace")[-1500:])
+                check("real ocr_mnn_cli.exe exits 0", False, "timeout after 45s")
+                print("\nFAILED: Windows OCR native CLI hung")
+                return 1
+        except OSError as exc:
             check("real ocr_mnn_cli.exe executes", False, repr(exc))
             print("\nFAILED: Windows OCR native CLI did not run")
             return 1
 
-        code = proc.returncode
+        stderr = (err or b"").decode("utf-8", "replace")
+        stdout = (out or b"").decode("utf-8", "replace")
         # Windows 访问违规常见于 -1073741819 / 3221225477；Git Bash 映射为 139
         hint = " (access violation / SIGSEGV 139?)" if code in (-1073741819, 3221225477, 139) else ""
         check("real ocr_mnn_cli.exe exits 0", code == 0,
-              f"exit={code}{hint}; stderr={(proc.stderr or '').strip()[:500]}")
-        if (proc.stderr or "").strip():
-            print("    CLI stderr:", (proc.stderr or "").strip()[:500])
+              f"exit={code}{hint}; stderr={stderr.strip()[:500]}")
+        if stderr.strip():
+            print("    CLI stderr:", stderr.strip()[:500])
         if code != 0:
             print("\nFAILED: Windows OCR native regression")
             return 1
 
         try:
-            payload = json.loads(proc.stdout.strip().splitlines()[-1])
+            payload = json.loads(stdout.strip().splitlines()[-1])
             ok = all(k in payload for k in ("windows", "rss_mb", "groups", "hits", "rejected"))
             check("real CLI emits valid JSON", ok)
             check("real inference stayed lightweight", int(payload.get("rss_mb", 999)) < 200,

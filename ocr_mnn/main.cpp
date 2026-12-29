@@ -63,6 +63,8 @@ int main(int argc, char** argv) {
         }
     }
     ocr_mnn::RecEngine engine;
+    if (std::getenv("OCR_MNN_DEBUG"))
+        std::fprintf(stderr, "before engine.init\n");
     if (!engine.init(model, dict)) {
         std::cerr << "cannot init MNN engine (model=" << model << ", dict=" << dict << ")\n";
         return 1;

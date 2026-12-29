@@ -298,7 +298,11 @@ bool recognize_pages(const std::vector<std::string>& images,
                     ++out.total_windows;
                     int win_w = RecEngine::W;
                     if (!make_chw(gray.data(), bits.data(), w, bstride, row, x0, x1, chw.data(), win_w)) continue;
+                    if (dbg && out.total_windows <= 2)
+                        std::fprintf(stderr, "before engine.run #%d W=%d\n", out.total_windows, win_w);
                     if (!engine.run(chw.data(), win_w)) return false;
+                    if (dbg && out.total_windows <= 2)
+                        std::fprintf(stderr, "after engine.run #%d\n", out.total_windows);
                     const float* probs = engine.last_probs(T, C);
                     if (!probs) return false;
                     double sorted[2] = {-1e30, -1e30};
