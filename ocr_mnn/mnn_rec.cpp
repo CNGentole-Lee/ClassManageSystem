@@ -35,8 +35,11 @@ std::vector<uint16_t> utf8_codepoints(const std::string& s) {
 }  // namespace
 
 bool RecEngine::init(const std::string& model_path, const std::string& dict_path) {
+    const bool dbg = std::getenv("OCR_MNN_DEBUG") != nullptr;
+    if (dbg) std::fprintf(stderr, "init: createFromFile\n");
     net_.reset(MNN::Interpreter::createFromFile(model_path.c_str()));
     if (!net_) return false;
+    if (dbg) std::fprintf(stderr, "init: createSession\n");
     MNN::ScheduleConfig cfg;
     cfg.type = MNN_FORWARD_CPU;
     cfg.numThread = 1;
@@ -48,12 +51,16 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     net_->setSessionMode(MNN::Interpreter::Session_Memory_Collect);
     session_ = net_->createSession(cfg);
     if (!session_) return false;
+    if (dbg) std::fprintf(stderr, "init: resizeTensor\n");
     auto* in = net_->getSessionInput(session_, nullptr);
     net_->resizeTensor(in, {1, CHANNELS, H, W});
+    if (dbg) std::fprintf(stderr, "init: resizeSession\n");
     net_->resizeSession(session_);
     cur_w_ = W;
+    if (dbg) std::fprintf(stderr, "init: host tensors\n");
     host_in_.reset(new MNN::Tensor(in, MNN::Tensor::CAFFE));
     host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
+    if (dbg) std::fprintf(stderr, "init: done\n");
 
     std::ifstream f(dict_path);
     if (!f) return false;
