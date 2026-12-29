@@ -20,10 +20,18 @@ target_include_directories(ocr_mnn_cli PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${JPEG_ROOT}/include")
+# 静态链接 MNN（同一 MSVC 工具链把 MNN 全部代码链入 exe），
+# 彻底消除跨 DLL 的 C++ ABI / CRT / 初始化边界问题。
+# CI 下载官方 MNN 3.5.0 cpu_opencl SDK 并固定 SHA-256 后传入静态库路径。
+if(NOT DEFINED MNN_STATIC_LIB OR NOT EXISTS "${MNN_STATIC_LIB}")
+    message(FATAL_ERROR "MNN_STATIC_LIB must point to the official Static/MD/MNN.lib")
+endif()
 target_link_libraries(ocr_mnn_cli PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/lib/MNN.lib"
+    "${MNN_STATIC_LIB}"
     ole32
-    uuid)
+    uuid
+    ws2_32
+    shlwapi)
 set_target_properties(ocr_mnn_cli PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 foreach(_cfg RELEASE DEBUG RELWITHDEBINFO MINSIZEREL)

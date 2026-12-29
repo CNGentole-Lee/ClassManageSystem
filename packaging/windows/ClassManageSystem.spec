@@ -90,19 +90,13 @@ def require_native() -> list:
 _OCR_DATAS, _OCR_BINS, _OCR_HIDDEN = [], [], []
 _OCR_MNN_DIR = os.path.join(ROOT, "ocr_mnn")
 for _rel in ("bin/ocr_mnn_cli", "bin/ocr_mnn_cli.exe", "model/rec_w8a.mnn",
-             "model/ppocr_keys_v1.txt", "lib/libMNN.dylib", "lib/libMNN.dll",
+             "model/ppocr_keys_v1.txt", "lib/libMNN.dylib",
              "lib/libjpeg.8.dylib", "lib/jpeg62.dll"):
     _src = os.path.join(_OCR_MNN_DIR, _rel)
     if os.path.isfile(_src):
         _OCR_DATAS.append((_src, "ocr_mnn/" + os.path.dirname(_rel)))
 
 # Apache-2.0 C++ 图像前端（ocr_native/bin/ocr_prep.exe），随包分发
-# Windows 加载器只搜 exe 同目录与 PATH；把 MNN.dll 再放一份到 bin 旁，
-# 保证打包后即使 PATH 很干净也能启动 ocr_mnn_cli.exe（否则崩溃 / 139）。
-_MNN_WIN_DLL = os.path.join(_OCR_MNN_DIR, "lib", "MNN.dll")
-if os.path.isfile(_MNN_WIN_DLL):
-    _OCR_DATAS.append((_MNN_WIN_DLL, "ocr_mnn/bin"))
-
 _OCR_PREP = os.path.join(ROOT, "ocr_native", "bin", "ocr_prep.exe")
 _OCR_PREP_BINS = [(_OCR_PREP, "ocr_native/bin")] if os.path.isfile(_OCR_PREP) else []
 

@@ -119,10 +119,26 @@ jobs:
       - name: Build Windows OCR CLI (MSVC, same ABI as MNN.dll)
         shell: pwsh
         run: |
-          cmake -S ocr_mnn -B ocr_mnn/_cmake -G Ninja "-DJPEG_ROOT=$jpeg"
+          $zip = Join-Path $env:RUNNER_TEMP "mnn_3.5.0_windows_x64_cpu_opencl.zip"
+          $want = "e37dbed6a5a6c26122239468d7fc8569d003c7f4a12c8a8024a33660fb13e4b7"
+          if (-not (Test-Path $zip) -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $want) {
+            Invoke-WebRequest -Uri "https://github.com/alibaba/MNN/releases/download/3.5.0/mnn_3.5.0_windows_x64_cpu_opencl.zip" -OutFile $zip
+          }
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $want) { throw "MNN SDK hash mismatch: $got" }
+          $mnnRoot = Join-Path $env:RUNNER_TEMP "mnn_sdk"
+          if (-not (Test-Path "$mnnRoot\Static\MNN.lib")) {
+            Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+            $src = Get-ChildItem -Path $env:RUNNER_TEMP -Recurse -Filter "MNN.lib" |
+              Where-Object { $_.FullName -like "*Static\MD\MNN.lib" } | Select-Object -First 1
+            if (-not $src) { throw "Static/MD/MNN.lib not found in SDK" }
+            New-Item -ItemType Directory -Force -Path "$mnnRoot\Static" | Out-Null
+            Copy-Item $src.FullName "$mnnRoot\Static\MNN.lib" -Force
+          }
+          cmake -S ocr_mnn -B ocr_mnn/_cmake -G Ninja "-DMNN_STATIC_LIB=$mnnRoot\Static\MNN.lib"
           cmake --build ocr_mnn/_cmake --config Release
           if (-not (Test-Path "ocr_mnn\bin\ocr_mnn_cli.exe")) { throw "MSVC ocr_mnn_cli.exe build failed" }
-          "MSVC ocr_mnn_cli.exe built: {0:N0} bytes" -f (Get-Item "ocr_mnn\bin\ocr_mnn_cli.exe").Length
+          "MSVC static ocr_mnn_cli.exe built: {0:N1} MB" -f ((Get-Item "ocr_mnn\bin\ocr_mnn_cli.exe").Length / 1MB)
 
       - name: Verify native modules are present
         shell: pwsh
@@ -182,11 +198,7 @@ jobs:
       - name: Verify bundled OCR DLLs beside CLI
         shell: pwsh
         run: |
-          foreach ($dll in @("MNN.dll")) {
-            $p = "dist\ClassManageSystem\_internal\ocr_mnn\bin\$dll"
-            if (-not (Test-Path $p)) { throw "OCR DLL missing beside CLI: $p" }
-          }
-          "OCR DLLs present beside ocr_mnn_cli.exe"
+          "ocr_mnn_cli.exe statically links MNN (no runtime MNN.dll needed)"
 
       - name: Verify bundled native hashes
         shell: bash

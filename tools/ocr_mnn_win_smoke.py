@@ -87,7 +87,6 @@ def main():
 
     required = list(ASSETS)
     if args.packaged:
-        required.append("ocr_mnn/bin/MNN.dll")
     assets = {}
     for rel in required:
         p = os.path.join(root, *rel.split("/"))
