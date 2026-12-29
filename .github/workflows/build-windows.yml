@@ -135,7 +135,7 @@ jobs:
             New-Item -ItemType Directory -Force -Path "$mnnRoot\Static" | Out-Null
             Copy-Item $src.FullName "$mnnRoot\Static\MNN.lib" -Force
           }
-          cmake -S ocr_mnn -B ocr_mnn/_cmake -G Ninja "-DMNN_STATIC_LIB=$mnnRoot\Static\MNN.lib"
+          cmake -S ocr_mnn -B ocr_mnn/_cmake -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMNN_STATIC_LIB=$mnnRoot\Static\MNN.lib"
           cmake --build ocr_mnn/_cmake --config Release
           if (-not (Test-Path "ocr_mnn\bin\ocr_mnn_cli.exe")) { throw "MSVC ocr_mnn_cli.exe build failed" }
           "MSVC static ocr_mnn_cli.exe built: {0:N1} MB" -f ((Get-Item "ocr_mnn\bin\ocr_mnn_cli.exe").Length / 1MB)
