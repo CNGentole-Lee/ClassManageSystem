@@ -48,7 +48,10 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     bc.power = MNN::BackendConfig::Power_Low;
     bc.precision = MNN::BackendConfig::Precision_Low;
     cfg.backendConfig = &bc;
-    net_->setSessionMode(MNN::Interpreter::Session_Memory_Collect);
+    // Session_Memory_Collect 在 Windows + MSVC 上可能让 createSession 长时间
+    // 卡在静态内存回收；int8 模型 + 320x48 输入本身就把 RSS 压在 ~30 MiB，
+    // 不依赖这个 mode，这里保持默认以避开该问题。
+    if (dbg) std::fprintf(stderr, "init: before createSession (no setSessionMode)\n");
     session_ = net_->createSession(cfg);
     if (!session_) return false;
     if (dbg) std::fprintf(stderr, "init: resizeTensor\n");
