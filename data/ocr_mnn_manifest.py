@@ -6,8 +6,8 @@ Do not edit by hand: rebuild locally, then re-run the tool.
 ASSETS = {
     "ocr_mnn/bin/ocr_mnn_cli": ("a6172d87735491dde49144234f7db837bbf82a0d2ae6616241e8f88f849835e2", 140224),
     "ocr_mnn/lib/libMNN.dylib": ("b9a157d07dc2dc590e344b6be52dd30ec35d7e10c4634cae6406dca8c822e635", 6425488),
-    "ocr_mnn/lib/MNN.lib": ("c6916a6c576ebbd76def320856060654c9105ae90f768d4c58cba981a15ac597", 667860),
-    "ocr_mnn/lib/MNN.dll": ("9ec2bcbb55619249302dccb8c1d31eef9ae436a457cd4e9a57ff1b40d9c4a17a", 8483840),
+    "ocr_mnn/lib/MNN.lib": ("907042f479fcad2b2afac3db3e14f8a243e3e8a41035e22119d270879d239b51", 665374),
+    "ocr_mnn/lib/MNN.dll": ("b573d74a3a368cfc9cacb2dfe34776bc99c35ef40435924e330e6ad80b84df1b", 8308736),
     "ocr_mnn/lib/libjpeg.8.dylib": ("ba443ab927f74073087020ce45ed61508f892d4b1ed40df1024ff1c4db1cc5e9", 470560),
     "ocr_mnn/model/rec_w8a.mnn": ("340e37585ade35f51edcdef59ecaab4d85b0e0f2148946aa20da50c622238224", 2924076),
     "ocr_mnn/model/ppocr_keys_v1.txt": ("28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7", 26249),

@@ -35,10 +35,7 @@ std::vector<uint16_t> utf8_codepoints(const std::string& s) {
 }  // namespace
 
 bool RecEngine::init(const std::string& model_path, const std::string& dict_path) {
-    const bool dbg = std::getenv("OCR_MNN_DEBUG") != nullptr;
-    if (dbg) std::fprintf(stderr, "init: createFromFile\n");
     net_.reset(MNN::Interpreter::createFromFile(model_path.c_str()));
-    if (dbg) std::fprintf(stderr, "init: createSession\n");
     if (!net_) return false;
     MNN::ScheduleConfig cfg;
     cfg.type = MNN_FORWARD_CPU;
