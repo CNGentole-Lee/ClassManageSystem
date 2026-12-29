@@ -119,17 +119,9 @@ jobs:
       - name: Build Windows OCR CLI (MSVC, same ABI as MNN.dll)
         shell: pwsh
         run: |
-          $jpeg = "C:\jpeg-turbo"
-          $ljt = Join-Path $env:RUNNER_TEMP "libjpeg-turbo-3.1.0-vc64.exe"
-          if (-not (Test-Path "$jpeg\include\jpeglib.h")) {
-            Invoke-WebRequest -Uri "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.0/libjpeg-turbo-3.1.0-vc64.exe" -OutFile $ljt
-            Start-Process -FilePath $ljt -ArgumentList "/S", "/D=$jpeg" -Wait -NoNewWindow
-          }
-          if (-not (Test-Path "$jpeg\include\jpeglib.h")) { throw "libjpeg-turbo install failed" }
           cmake -S ocr_mnn -B ocr_mnn/_cmake -G Ninja "-DJPEG_ROOT=$jpeg"
           cmake --build ocr_mnn/_cmake --config Release
           if (-not (Test-Path "ocr_mnn\bin\ocr_mnn_cli.exe")) { throw "MSVC ocr_mnn_cli.exe build failed" }
-          if (-not (Test-Path "ocr_mnn\lib\jpeg62.dll")) { Copy-Item "$jpeg\bin\jpeg62.dll" "ocr_mnn\lib\jpeg62.dll" -Force }
           "MSVC ocr_mnn_cli.exe built: {0:N0} bytes" -f (Get-Item "ocr_mnn\bin\ocr_mnn_cli.exe").Length
 
       - name: Verify native modules are present
@@ -190,7 +182,7 @@ jobs:
       - name: Verify bundled OCR DLLs beside CLI
         shell: pwsh
         run: |
-          foreach ($dll in @("MNN.dll", "jpeg62.dll")) {
+          foreach ($dll in @("MNN.dll")) {
             $p = "dist\ClassManageSystem\_internal\ocr_mnn\bin\$dll"
             if (-not (Test-Path $p)) { throw "OCR DLL missing beside CLI: $p" }
           }

@@ -257,6 +257,7 @@ bool recognize_pages(const std::vector<std::string>& images,
     for (size_t pi = 0; pi < images.size(); ++pi) {
         int w = 0, h = 0;
         std::vector<uint8_t> gray;
+        if (dbg) std::fprintf(stderr, "decode start page %zu\n", pi);
         if (!decode_gray_fast(images[pi], opt.width, w, h, gray)) return false;
         int bstride = 0;
         std::vector<uint8_t> bits;

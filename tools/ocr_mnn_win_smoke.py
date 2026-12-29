@@ -87,7 +87,7 @@ def main():
 
     required = list(ASSETS)
     if args.packaged:
-        required += ["ocr_mnn/bin/MNN.dll", "ocr_mnn/bin/jpeg62.dll"]
+        required.append("ocr_mnn/bin/MNN.dll")
     assets = {}
     for rel in required:
         p = os.path.join(root, *rel.split("/"))
@@ -102,7 +102,6 @@ def main():
         check("MSVC-built ocr_mnn_cli.exe present",
               os.path.isfile(os.path.join(root, "ocr_mnn", "bin", "ocr_mnn_cli.exe")),
               "run the MSVC build step first")
-        check("jpeg62.dll bundled", os.path.isfile(os.path.join(root, "ocr_mnn", "lib", "jpeg62.dll")))
         pinned = _manifest_hashes()
         for rel, want in pinned.items():
             if not rel.startswith("ocr_mnn/"):

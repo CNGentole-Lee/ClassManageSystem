@@ -6,13 +6,8 @@ project(ocr_mnn_cli LANGUAGES CXX)
 #   * include/MNN/*.hpp —— MNN 3.6.0 官方头文件（Apache-2.0，随仓库）
 #   * MNN.dll           —— MNN 3.6.0 官方 Windows x64 DLL（随仓库）
 #   * mnn_msvc.def      —— MSVC 修饰名导出表，由 MSVC lib.exe 生成 MNN.lib
-#   * JPEG_ROOT         —— libjpeg-turbo 3.1.0 VC64 安装前缀（CI 固定版本下载）
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-if(NOT DEFINED JPEG_ROOT OR NOT EXISTS "${JPEG_ROOT}/include/jpeglib.h")
-    message(FATAL_ERROR "JPEG_ROOT must point to a libjpeg-turbo VC64 install containing include/jpeglib.h")
-endif()
 
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
@@ -35,7 +30,6 @@ target_include_directories(ocr_mnn_cli PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${JPEG_ROOT}/include")
 target_link_libraries(ocr_mnn_cli PRIVATE
-    "${JPEG_ROOT}/lib/jpeg.lib"
     "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
     ole32
     uuid)

@@ -82,6 +82,12 @@ bool decode_jpeg_scaled(const std::string& path, int target_width,
 
 bool decode_gray_fast(const std::string& path, int target_width,
                       int& width, int& height, std::vector<uint8_t>& gray) {
+#ifdef _WIN32
+    // Windows 用系统自带 WIC 解码并按 target_width 缩放：零第三方 DLL，
+    // 避免 libjpeg-turbo 的 jpeg_decompress_struct / jmp_buf 跨 DLL ABI 风险。
+    // JPEG 仍走同一路径；WIC 支持 JPEG/PNG/BMP 等格式。
+    return decode_gray_fallback(path, target_width, width, height, gray);
+#else
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return false;
     const unsigned char magic[3] = {0, 0, 0};
@@ -90,6 +96,7 @@ bool decode_gray_fast(const std::string& path, int target_width,
     if (n == 3 && magic[0] == 0xFF && magic[1] == 0xD8 && magic[2] == 0xFF)
         return decode_jpeg_scaled(path, target_width, width, height, gray);
     return decode_gray_fallback(path, target_width, width, height, gray);
+#endif
 }
 
 }  // namespace ocr_mnn

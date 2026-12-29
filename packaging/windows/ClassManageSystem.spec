@@ -103,10 +103,6 @@ _MNN_WIN_DLL = os.path.join(_OCR_MNN_DIR, "lib", "MNN.dll")
 if os.path.isfile(_MNN_WIN_DLL):
     _OCR_DATAS.append((_MNN_WIN_DLL, "ocr_mnn/bin"))
 
-_JPEG_WIN_DLL = os.path.join(_OCR_MNN_DIR, "lib", "jpeg62.dll")
-if os.path.isfile(_JPEG_WIN_DLL):
-    _OCR_DATAS.append((_JPEG_WIN_DLL, "ocr_mnn/bin"))
-
 _OCR_PREP = os.path.join(ROOT, "ocr_native", "bin", "ocr_prep.exe")
 _OCR_PREP_BINS = [(_OCR_PREP, "ocr_native/bin")] if os.path.isfile(_OCR_PREP) else []
 
