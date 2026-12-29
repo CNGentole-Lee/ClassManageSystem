@@ -126,7 +126,7 @@ jobs:
             Start-Process -FilePath $ljt -ArgumentList "/S", "/D=$jpeg" -Wait -NoNewWindow
           }
           if (-not (Test-Path "$jpeg\include\jpeglib.h")) { throw "libjpeg-turbo install failed" }
-          cmake -S ocr_mnn -B ocr_mnn/_cmake -G "Visual Studio 17 2022" -A x64 "-DJPEG_ROOT=$jpeg"
+          cmake -S ocr_mnn -B ocr_mnn/_cmake -G Ninja "-DJPEG_ROOT=$jpeg"
           cmake --build ocr_mnn/_cmake --config Release
           if (-not (Test-Path "ocr_mnn\bin\ocr_mnn_cli.exe")) { throw "MSVC ocr_mnn_cli.exe build failed" }
           if (-not (Test-Path "ocr_mnn\lib\jpeg62.dll")) { Copy-Item "$jpeg\bin\jpeg62.dll" "ocr_mnn\lib\jpeg62.dll" -Force }
