@@ -1,0 +1,15 @@
+LIBRARY MNN.dll
+EXPORTS
+    ?createFromFile@Interpreter@MNN@@SAPEAV12@PEBD@Z
+    ?createSession@Interpreter@MNN@@QEAAPEAVSession@2@AEBUScheduleConfig@2@@Z
+    ?resizeSession@Interpreter@MNN@@QEAAXPEAVSession@2@@Z
+    ?resizeTensor@Interpreter@MNN@@QEAAXPEAVTensor@2@AEBV?$vector@HV?$allocator@H@std@@@std@@@Z
+    ?setSessionMode@Interpreter@MNN@@QEAAXW4SessionMode@12@@Z
+    ?getSessionInput@Interpreter@MNN@@QEAAPEAVTensor@2@PEBVSession@2@PEBD@Z
+    ?getSessionOutput@Interpreter@MNN@@QEAAPEAVTensor@2@PEBVSession@2@PEBD@Z
+    ??1Interpreter@MNN@@QEAA@XZ
+    ?runSession@Interpreter@MNN@@QEBA?AW4ErrorCode@2@PEAVSession@2@@Z
+    ??0Tensor@MNN@@QEAA@PEBV01@W4DimensionType@01@_N@Z
+    ??1Tensor@MNN@@QEAA@XZ
+    ?copyFromHostTensor@Tensor@MNN@@QEAA_NPEBV12@@Z
+    ?copyToHostTensor@Tensor@MNN@@QEBA_NPEAV12@@Z

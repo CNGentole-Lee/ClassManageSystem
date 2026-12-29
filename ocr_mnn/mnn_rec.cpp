@@ -35,30 +35,6 @@ std::vector<uint16_t> utf8_codepoints(const std::string& s) {
 }  // namespace
 
 bool RecEngine::init(const std::string& model_path, const std::string& dict_path) {
-#ifdef _WIN32
-    net_ = mnn_createFromFile(model_path.c_str());
-    if (!net_) return false;
-    backend_ = WinBackendConfig{};
-    sched_ = WinScheduleConfig{};
-    sched_.backendConfig = &backend_;
-    mnn_setSessionMode(net_, 10);  // Session_Memory_Collect
-    session_ = mnn_createSession(net_, &sched_);
-    if (!session_) return false;
-    in_ = mnn_getSessionInput(net_, session_, nullptr);
-    shape_data_[0] = 1; shape_data_[1] = CHANNELS; shape_data_[2] = H; shape_data_[3] = W;
-    shape_ = WinVec{shape_data_, shape_data_ + 4, shape_data_ + 4};
-    mnn_resizeTensor(net_, in_, &shape_);
-    mnn_resizeSession(net_, session_);
-    cur_w_ = W;
-    out_ = mnn_getSessionOutput(net_, session_, nullptr);
-    host_in_ = reinterpret_cast<MnnTensorT*>(
-        mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
-                        in_, kDimCaffe, true));
-    host_out_ = reinterpret_cast<MnnTensorT*>(
-        mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
-                        out_, kDimCaffe, true));
-    if (!host_in_ || !host_out_) return false;
-#else
     net_.reset(MNN::Interpreter::createFromFile(model_path.c_str()));
     if (!net_) return false;
     MNN::ScheduleConfig cfg;
@@ -78,7 +54,6 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     cur_w_ = W;
     host_in_.reset(new MNN::Tensor(in, MNN::Tensor::CAFFE));
     host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
-#endif
 
     std::ifstream f(dict_path);
     if (!f) return false;
@@ -97,50 +72,24 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
 bool RecEngine::run(const float* chw, int W) {
     if (!ready() || W <= 0 || W > RecEngine::W) return false;
     if (W != cur_w_) {
-#ifdef _WIN32
-        shape_data_[3] = W;
-        shape_ = WinVec{shape_data_, shape_data_ + 4, shape_data_ + 4};
-        mnn_resizeTensor(net_, in_, &shape_);
-        mnn_resizeSession(net_, session_);
-        out_ = mnn_getSessionOutput(net_, session_, nullptr);
-        host_in_ = reinterpret_cast<MnnTensorT*>(
-            mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
-                            in_, kDimCaffe, true));
-        host_out_ = reinterpret_cast<MnnTensorT*>(
-            mnn_tensor_ctor(static_cast<MnnTensor*>(::operator new(sizeof(MnnTensorT))),
-                            out_, kDimCaffe, true));
-#else
         auto* in0 = net_->getSessionInput(session_, nullptr);
         net_->resizeTensor(in0, {1, CHANNELS, H, W});
         net_->resizeSession(session_);
         host_in_.reset(new MNN::Tensor(in0, MNN::Tensor::CAFFE));
         host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
-#endif
         cur_w_ = W;
     }
-#ifdef _WIN32
-    std::copy(chw, chw + (size_t)CHANNELS * H * W, host_in_->host<float>());
-    if (!mnn_tensor_copyFromHost(in_, reinterpret_cast<MnnTensor*>(host_in_))) return false;
-    if (mnn_runSession(net_, session_) != 0) return false;
-    return mnn_tensor_copyToHost(reinterpret_cast<MnnTensor*>(out_),
-                                 reinterpret_cast<MnnTensor*>(host_out_));
-#else
     auto* in = net_->getSessionInput(session_, nullptr);
     std::copy(chw, chw + (size_t)CHANNELS * H * W, host_in_->host<float>());
     in->copyFromHostTensor(host_in_.get());
     if (net_->runSession(session_) != MNN::NO_ERROR) return false;
     auto* o = net_->getSessionOutput(session_, nullptr);
     return o->copyToHostTensor(host_out_.get());
-#endif
 }
 
 const float* RecEngine::last_probs(int& T, int& C) const {
     if (!ready() || !host_out_) return nullptr;
-#ifdef _WIN32
-    const auto* o = reinterpret_cast<const MnnTensorT*>(out_);
-#else
     auto* o = net_->getSessionOutput(session_, nullptr);
-#endif
     T = o->length(1);
     C = o->length(2);
     return host_out_->host<float>();

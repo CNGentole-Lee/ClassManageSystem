@@ -68,7 +68,6 @@ SMOKE_JPEG_B64 = (
 )
 
 ASSETS = [
-    "ocr_mnn/bin/ocr_mnn_cli.exe",
     "ocr_mnn/lib/MNN.dll",
     "ocr_mnn/model/rec_w8a.mnn",
     "ocr_mnn/model/ppocr_keys_v1.txt",
@@ -102,7 +101,7 @@ def main():
 
     required = list(ASSETS)
     if args.packaged:
-        required.append("ocr_mnn/bin/MNN.dll")
+        required += ["ocr_mnn/bin/MNN.dll", "ocr_mnn/bin/jpeg62.dll"]
     assets = {}
     for rel in required:
         p = os.path.join(root, *rel.split("/"))
@@ -113,6 +112,11 @@ def main():
         return 1
 
     if not args.packaged:
+        # ocr_mnn_cli.exe 由 Windows CI 用 MSVC 编译，不入库、不固定哈希
+        check("MSVC-built ocr_mnn_cli.exe present",
+              os.path.isfile(os.path.join(root, "ocr_mnn", "bin", "ocr_mnn_cli.exe")),
+              "run the MSVC build step first")
+        check("jpeg62.dll bundled", os.path.isfile(os.path.join(root, "ocr_mnn", "lib", "jpeg62.dll")))
         pinned = _manifest_hashes()
         for rel, want in pinned.items():
             if not rel.startswith("ocr_mnn/"):

@@ -2,25 +2,13 @@
 // Licensed under the Apache License, Version 2.0 — see ../LICENSE
 #pragma once
 
+#include <MNN/Interpreter.hpp>
+#include <MNN/Tensor.hpp>
+
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
-
-#ifdef _WIN32
-#include "mnn_win_api.hpp"
-// 仅使用 Tensor 的 inline 读取（mBuffer.host / length），不调用其非 inline 成员。
-#include <MNN/Tensor.hpp>
-namespace ocr_mnn {
-using MnnTensorT = MNN::Tensor;
-}
-#else
-#include <MNN/Interpreter.hpp>
-#include <MNN/Tensor.hpp>
-namespace ocr_mnn {
-using MnnTensorT = MNN::Tensor;
-}
-#endif
 
 namespace ocr_mnn {
 
@@ -30,8 +18,6 @@ public:
     static constexpr int H = 48;
     static constexpr int W = 320;
     static constexpr int CHANNELS = 3;
-    /// MNN::Tensor::DimensionType::CAFFE
-    static constexpr int kDimCaffe = 1;
 
     bool init(const std::string& model_path, const std::string& dict_path);
     bool ready() const { return net_ != nullptr && session_ != nullptr; }
@@ -49,25 +35,10 @@ public:
                      const std::vector<int>& ids) const;
 
 private:
-#ifdef _WIN32
-    // CLI 为一次性进程：引擎/会话/宿主张量在退出时统一回收，
-    // 避免跨 CRT（mingw ↔ msvcrt）的堆释放不匹配。
-    MnnNet* net_ = nullptr;
-    MnnSession* session_ = nullptr;
-    MnnTensor* in_ = nullptr;
-    MnnTensor* out_ = nullptr;
-    MnnTensorT* host_in_ = nullptr;
-    MnnTensorT* host_out_ = nullptr;
-    WinScheduleConfig sched_{};
-    WinBackendConfig backend_{};
-    WinVec shape_{};
-    int shape_data_[4] = {1, CHANNELS, H, W};
-#else
     std::shared_ptr<MNN::Interpreter> net_;
     MNN::Session* session_ = nullptr;
     std::unique_ptr<MNN::Tensor> host_in_;
     std::unique_ptr<MNN::Tensor> host_out_;
-#endif
     int cur_w_ = W;
     std::vector<int> dict_;                 // unicode codepoint -> class id (1-based)
 };

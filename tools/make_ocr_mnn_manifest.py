@@ -21,7 +21,6 @@ _ROOT = os.path.dirname(_HERE)
 
 ASSETS = [
     "ocr_mnn/bin/ocr_mnn_cli",
-    "ocr_mnn/bin/ocr_mnn_cli.exe",
     "ocr_mnn/lib/libMNN.dylib",
     "ocr_mnn/lib/MNN.dll",
     "ocr_mnn/lib/libjpeg.8.dylib",
