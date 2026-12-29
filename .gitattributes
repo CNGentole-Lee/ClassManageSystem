@@ -16,3 +16,5 @@
 # 二进制资源不许被当成文本
 *.ico binary
 *.icns binary
+# PP-OCRv4 字典：Windows checkout 不得转 CRLF（哈希固定且 getline 解析依赖 LF）
+ocr_mnn/model/ppocr_keys_v1.txt text eol=lf

@@ -143,6 +143,7 @@ def main():
                 fh.write(n + "\n")
 
         env = os.environ.copy()
+        env["OCR_MNN_DEBUG"] = "1"  # main.cpp 打印 engine.init 阶段，便于定位 139
         if not args.packaged:
             # 与 ocr/mnn_backend._child_env() 一致：源码树把 lib 加进 PATH
             lib = os.path.join(root, "ocr_mnn", "lib")
@@ -162,7 +163,9 @@ def main():
         # Windows 访问违规常见于 -1073741819 / 3221225477；Git Bash 映射为 139
         hint = " (access violation / SIGSEGV 139?)" if code in (-1073741819, 3221225477, 139) else ""
         check("real ocr_mnn_cli.exe exits 0", code == 0,
-              f"exit={code}{hint}; stderr={(proc.stderr or '').strip()[:300]}")
+              f"exit={code}{hint}; stderr={(proc.stderr or '').strip()[:500]}")
+        if (proc.stderr or "").strip():
+            print("    CLI stderr:", (proc.stderr or "").strip()[:500])
         if code != 0:
             print("\nFAILED: Windows OCR native regression")
             return 1
