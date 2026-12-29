@@ -133,7 +133,7 @@ def main():
         print("\n" + ("ALL PASSED" if not failures else f"FAILED: {failures}"))
         return 1 if failures else 0
 
-    exe = assets["ocr_mnn/bin/ocr_mnn_cli.exe"]
+    exe = os.path.join(root, "ocr_mnn", "bin", "ocr_mnn_cli.exe")
     model = assets["ocr_mnn/model/rec_w8a.mnn"]
     dictionary = assets["ocr_mnn/model/ppocr_keys_v1.txt"]
 
