@@ -110,10 +110,10 @@ bool RecEngine::run(const float* chw, int W) {
     }
     auto* in = net_->getSessionInput(session_, nullptr);
     std::copy(chw, chw + (size_t)CHANNELS * H * W, host_in_->host<float>());
-    in->copyFromHostTensor(host_in_.get());
+    in->copyFromHostTensor(host_in_);
     if (net_->runSession(session_) != MNN::NO_ERROR) return false;
     auto* o = net_->getSessionOutput(session_, nullptr);
-    return o->copyToHostTensor(host_out_.get());
+    return o->copyToHostTensor(host_out_);
 }
 
 const float* RecEngine::last_probs(int& T, int& C) const {
