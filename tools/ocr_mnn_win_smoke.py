@@ -54,7 +54,6 @@ SMOKE_JPEG_B64 = (
 )
 
 ASSETS = [
-    "ocr_mnn/lib/MNN.dll",
     "ocr_mnn/model/rec_w8a.mnn",
     "ocr_mnn/model/ppocr_keys_v1.txt",
 ]
