@@ -4,6 +4,7 @@
 #include "image_decode_fast.hpp"
 
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX  // windows.h 的 min/max 宏会破坏 std::max/std::min
 #include <windows.h>
 #include <wincodec.h>
 #include <algorithm>
