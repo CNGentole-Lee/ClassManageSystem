@@ -81,12 +81,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=_ROOT, help="资产根目录（默认仓库根）")
     ap.add_argument("--packaged", action="store_true",
-                    help="检查 PyInstaller 打包目录（MNN.dll 必须在 bin 旁）")
+                    help="检查 PyInstaller 打包目录（MNN 已静态链入 CLI）")
     args = ap.parse_args()
     root = os.path.abspath(args.root)
 
     required = list(ASSETS)
-    if args.packaged:
     assets = {}
     for rel in required:
         p = os.path.join(root, *rel.split("/"))
