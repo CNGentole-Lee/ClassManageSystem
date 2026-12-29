@@ -14,15 +14,6 @@ if(NOT DEFINED JPEG_ROOT OR NOT EXISTS "${JPEG_ROOT}/include/jpeglib.h")
     message(FATAL_ERROR "JPEG_ROOT must point to a libjpeg-turbo VC64 install containing include/jpeglib.h")
 endif()
 
-add_custom_command(
-    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
-    COMMAND lib.exe /nologo /machine:x64
-            /def:"${CMAKE_CURRENT_SOURCE_DIR}/mnn_msvc.def"
-            /out:"${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mnn_msvc.def"
-    COMMENT "Generate MSVC import library MNN.lib from mnn_msvc.def")
-add_custom_target(mnn_import_lib DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib")
-
 add_executable(ocr_mnn_cli
     main.cpp
     pipeline.cpp
@@ -36,10 +27,9 @@ target_include_directories(ocr_mnn_cli PRIVATE
     "${JPEG_ROOT}/include")
 target_link_libraries(ocr_mnn_cli PRIVATE
     "${JPEG_ROOT}/lib/jpeg.lib"
-    "${CMAKE_CURRENT_BINARY_DIR}/MNN.lib"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lib/MNN.dll"
     ole32
     uuid)
-add_dependencies(ocr_mnn_cli mnn_import_lib)
 set_target_properties(ocr_mnn_cli PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
 foreach(_cfg RELEASE DEBUG RELWITHDEBINFO MINSIZEREL)
