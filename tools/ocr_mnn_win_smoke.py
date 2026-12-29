@@ -96,9 +96,10 @@ def main():
 
     if not args.packaged:
         # ocr_mnn_cli.exe 由 Windows CI 用 MSVC 编译，不入库、不固定哈希
-        check("MSVC-built ocr_mnn_cli.exe present",
-              os.path.isfile(os.path.join(root, "ocr_mnn", "bin", "ocr_mnn_cli.exe")),
-              "run the MSVC build step first")
+        if sys.platform == "win32":
+            check("MSVC-built ocr_mnn_cli.exe present",
+                  os.path.isfile(os.path.join(root, "ocr_mnn", "bin", "ocr_mnn_cli.exe")),
+                  "run the MSVC build step first")
         pinned = _manifest_hashes()
         for rel, want in pinned.items():
             if not rel.startswith("ocr_mnn/"):

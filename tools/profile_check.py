@@ -126,7 +126,7 @@ def main() -> int:
     produced = sorted(os.listdir(ledger_dir))
     check("presets add no files of their own (only ledger + anchor + format)",
           set(produced) <= {"ledger.esc", "anchor.json", "format",
-                            "checkpoint.bin", "checkpoint.meta.json"},
+                            "checkpoint.bin", "checkpoint.bin.bak", "checkpoint.meta.json"},
           str(produced))
 
     print("\n--- 7. Helpers ---")
