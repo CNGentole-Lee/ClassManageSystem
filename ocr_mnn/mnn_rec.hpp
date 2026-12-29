@@ -37,8 +37,9 @@ public:
 private:
     std::shared_ptr<MNN::Interpreter> net_;
     MNN::Session* session_ = nullptr;
-    std::unique_ptr<MNN::Tensor> host_in_;
-    std::unique_ptr<MNN::Tensor> host_out_;
+    // 由 MNN.dll 的 createHostTensorFromDevice 分配，不在 exe 侧构造/析构
+    MNN::Tensor* host_in_ = nullptr;
+    MNN::Tensor* host_out_ = nullptr;
     int cur_w_ = W;
     std::vector<int> dict_;                 // unicode codepoint -> class id (1-based)
 };

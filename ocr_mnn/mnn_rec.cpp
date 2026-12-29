@@ -80,8 +80,8 @@ bool RecEngine::init(const std::string& model_path, const std::string& dict_path
     net_->resizeSession(session_);
     cur_w_ = W;
     if (dbg) std::fprintf(stderr, "init: host tensors\n");
-    host_in_.reset(new MNN::Tensor(in, MNN::Tensor::CAFFE));
-    host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
+    host_in_ = MNN::Tensor::createHostTensorFromDevice(in, false);
+    host_out_ = MNN::Tensor::createHostTensorFromDevice(net_->getSessionOutput(session_, nullptr), false);
     if (dbg) std::fprintf(stderr, "init: done\n");
 
     std::ifstream f(dict_path);
@@ -104,8 +104,8 @@ bool RecEngine::run(const float* chw, int W) {
         auto* in0 = net_->getSessionInput(session_, nullptr);
         net_->resizeTensor(in0, {1, CHANNELS, H, W});
         net_->resizeSession(session_);
-        host_in_.reset(new MNN::Tensor(in0, MNN::Tensor::CAFFE));
-        host_out_.reset(new MNN::Tensor(net_->getSessionOutput(session_, nullptr), MNN::Tensor::CAFFE));
+        host_in_ = MNN::Tensor::createHostTensorFromDevice(in0, false);
+        host_out_ = MNN::Tensor::createHostTensorFromDevice(net_->getSessionOutput(session_, nullptr), false);
         cur_w_ = W;
     }
     auto* in = net_->getSessionInput(session_, nullptr);

@@ -13,3 +13,4 @@ EXPORTS
     ??1Tensor@MNN@@QEAA@XZ
     ?copyFromHostTensor@Tensor@MNN@@QEAA_NPEBV12@@Z
     ?copyToHostTensor@Tensor@MNN@@QEBA_NPEAV12@@Z
+    ?createHostTensorFromDevice@Tensor@MNN@@SAPEAV12@PEBV12@_N@Z
