@@ -56,6 +56,21 @@ def _paths():
     return cli, model, dictionary
 
 
+def _child_env() -> dict[str, str]:
+    """Windows 子进程必须能找到 MNN.dll：它放在 ocr_mnn/lib，而 exe 在 ocr_mnn/bin。
+
+    Windows 的 DLL 搜索只看 exe 同目录与 PATH（不会向上找同级 lib）。
+    macOS 用 @rpath，不需要这一步。
+    """
+    env = os.environ.copy()
+    if sys.platform == "win32":
+        cli, _, _ = _paths()
+        for lib in (cli.parent.parent / "lib", cli.parent):
+            if lib.is_dir():
+                env["PATH"] = str(lib) + os.pathsep + env.get("PATH", "")
+    return env
+
+
 def available() -> bool:
     """原生 CLI、int8 模型与字典是否齐全。"""
     cli, model, dictionary = _paths()
@@ -89,7 +104,8 @@ def recognize_groups(image_paths: list[str], names: list[str]) -> GroupedResult:
             cmd += ["--image", p]
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180,
-                                  encoding="utf-8", errors="replace")
+                                  encoding="utf-8", errors="replace",
+                                  env=_child_env())
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise OcrUnavailable(f"OCR 调用失败: {exc}") from exc
     finally:

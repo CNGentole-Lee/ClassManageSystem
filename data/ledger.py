@@ -68,6 +68,8 @@ class Ledger:
     #: 写盘后 fsync 合并延迟（秒）：写入仍立即 flush 到 OS；fsync 后台合并，
     #: 不让老机机械盘（~10ms/次）卡住加分。
     FSYNC_DELAY = 0.05
+    CK_REPAIR_DELAY = 0.3
+    """后台合并 checkpoint 静默修复的窗口（秒）。"""
     """一条事件链。线程不安全（GUI 单线程足够）。"""
 
     def __init__(self, config_path: str):
@@ -89,6 +91,11 @@ class Ledger:
         self._fsync_pending = False
         self._fsync_event = threading.Event()
         self._fsync_thread: threading.Thread | None = None
+        # checkpoint 静默建立/修复（后台线程，绝不占 GUI 的加分/切预设路径）
+        self._ck_lock = threading.Lock()
+        self._ck_repair_pending = False
+        self._ck_repair_event = threading.Event()
+        self._ck_repair_thread: threading.Thread | None = None
 
     # --- 读取 ---
 
@@ -370,6 +377,145 @@ class Ledger:
             self._ck_file = p
         return p
 
+    def _ck_backup_path(self) -> str:
+        """主 checkpoint 的备份：主半写/损坏时 O(1) 顶上，避免 O(n) 全链重放。"""
+        return self._ck_path() + ".bak"
+
+    def _ck_tmp_path(self) -> str:
+        """native 写 checkpoint 的临时路径；写完后由 Python 原子替换。"""
+        return self._ck_path() + ".tmp"
+
+    @staticmethod
+    def _ck_copy_atomic(src: str, dst: str) -> None:
+        """复制文件并原子替换目标；保留源文件，避免半写。"""
+        tmp = dst + ".tmp"
+        with open(src, "rb") as fsrc, open(tmp, "wb") as fdst:
+            shutil.copyfileobj(fsrc, fdst)
+            fdst.flush()
+        os.replace(tmp, dst)
+
+    def _ck_commit(self, tmp_path: str) -> None:
+        """把 native 写好的临时 ck 原子提交为主 + 备（O(ck size)，非 O(n)）。"""
+        ck = self._ck_path()
+        bak = self._ck_backup_path()
+        try:
+            os.replace(tmp_path, ck)
+        except OSError:
+            return
+        try:
+            self._ck_copy_atomic(ck, bak)
+        except OSError:
+            # 备份没跟上不影响本次；后台修复线程会补上。
+            self._request_ck_repair()
+
+    def _ck_ensure_main(self) -> None:
+        """主 ck 缺失但备份尚在时，O(1) 把备份顶回主路径（保留备份）。"""
+        ck = self._ck_path()
+        bak = self._ck_backup_path()
+        try:
+            os.stat(ck)
+            return
+        except OSError:
+            pass
+        try:
+            self._ck_copy_atomic(bak, ck)
+        except OSError:
+            pass
+
+    def _ck_recover_from_backup(self) -> bool:
+        """主 ck 损坏时，用备份 O(1) 恢复；备份落后于当前状态则拒绝。"""
+        bak = self._ck_backup_path()
+        ck = self._ck_path()
+        try:
+            os.stat(bak)
+        except OSError:
+            return False
+        try:
+            data = native_bridge.ck_state(bak)
+            seq = int(data.get("seq", -1) or -1)
+            cur = int((self._state or {}).get("seq", 0) or 0)
+            if seq < cur:
+                return False
+            self._ck_copy_atomic(bak, ck)
+            return True
+        except Exception:                          # noqa: BLE001
+            return False
+
+    def _read_chain_raw(self) -> list[bytes]:
+        """后台线程专用：只读链文件原始记录，不碰 GUI 线程的 _records/_loaded。"""
+        out: list[bytes] = []
+        try:
+            with open(self.path, "r", encoding="ascii") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line:
+                        out.append(base64.b64decode(line))
+        except (OSError, ValueError):
+            return []
+        return out
+
+    def _ck_repair_once(self) -> bool:
+        """静默检查/修复 checkpoint 主备双份；只在后台线程调用。"""
+        ck = self._ck_path()
+        bak = self._ck_backup_path()
+        main_ok = False
+        try:
+            native_bridge.ck_state(ck)
+            main_ok = True
+        except Exception:                          # noqa: BLE001
+            pass
+        if main_ok:
+            # 主好：只需把备份补齐（复制 ck，O(ck size)）。
+            try:
+                native_bridge.ck_state(bak)
+                return True
+            except Exception:                      # noqa: BLE001
+                pass
+            try:
+                self._ck_copy_atomic(ck, bak)
+                return True
+            except OSError:
+                return False
+        # 主备都坏/缺：后台 O(n) 重建，绝不占 GUI 线程。
+        records = self._read_chain_raw()
+        if not records:
+            return False
+        tmp = self._ck_tmp_path()
+        try:
+            native_bridge.ck_build(records, tmp)
+            self._ck_commit(tmp)
+            return True
+        except Exception:                          # noqa: BLE001
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            return False
+
+    def _ck_repair_worker(self) -> None:
+        while True:
+            self._ck_repair_event.wait()
+            time.sleep(self.CK_REPAIR_DELAY)       # 合并窗口
+            self._ck_repair_event.clear()
+            with self._ck_lock:
+                if not self._ck_repair_pending:
+                    continue
+                self._ck_repair_pending = False
+            try:
+                self._ck_repair_once()
+            except Exception:                      # noqa: BLE001
+                pass
+
+    def _request_ck_repair(self) -> None:
+        """把 checkpoint 的建立/修复排入后台，静默执行、不阻塞加分。"""
+        with self._ck_lock:
+            self._ck_repair_pending = True
+            if self._ck_repair_thread is None or not self._ck_repair_thread.is_alive():
+                self._ck_repair_thread = threading.Thread(
+                    target=self._ck_repair_worker, daemon=True)
+                self._ck_repair_thread.start()
+            self._ck_repair_event.set()
+
     def _meta_path(self) -> str:
         p = getattr(self, "_meta_file", None)
         if p is None:
@@ -414,6 +560,7 @@ class Ledger:
         同长度篡改检测不到——本地数据目录 + 单实例，风险可接受；
         需要严格校验时调 verify()（O(n)）。
         """
+        self._ck_ensure_main()
         try:
             os.stat(self._ck_path())               # 代替 isfile（省一次 syscall）
         except OSError:
@@ -498,7 +645,8 @@ class Ledger:
         # 这样启动读状态后「第一次加分」也直接 O(1)，不是等到第一次写才建。
         try:
             if records:
-                native_bridge.ck_build(records, self._ck_path())
+                native_bridge.ck_build(records, self._ck_tmp_path())
+                self._ck_commit(self._ck_tmp_path())
                 # 只有 anchor 落后/缺失时才补写（带 chain_size，否则 _ck_usable 仍 False）。
                 # **绝不能在 anchor 比链更新时覆盖它** —— 那正是"旧链覆盖/回滚"的证据。
                 st_seq = int((self._state or {}).get("seq", 0))
@@ -526,21 +674,32 @@ class Ledger:
         if self._state is None:
             # O(log n)：checkpoint 可信时直接读它，不重放全链
             if self._ck_usable():
+                data = None
                 try:
                     data = native_bridge.ck_state(self._ck_path())
+                except native_bridge.NativeError:
+                    # 主 ck 损坏：先用备份 O(1) 顶回，绝不因坏 ck 在 GUI 线程 O(n) 重放。
+                    if self._ck_recover_from_backup():
+                        try:
+                            data = native_bridge.ck_state(self._ck_path())
+                        except native_bridge.NativeError:
+                            data = None
+                if data is not None:
                     self._state = self._state_from_dict(data)
                     self._head = base64.b64decode(data["head"])
                     self._verify_error = ""
                     self._verified = True
                     self._warm_verify()
-                except native_bridge.NativeError:
-                    self._state = None
+                else:
+                    # 主备都不可用：把重建排到后台；内存态已有就直接返回。
+                    self._request_ck_repair()
             if self._state is None:
-                # 兜底：无 checkpoint / 链大小变化 / 解密失败 → 全链重放（O(n)）
+                # 启动首次且确实无内存态/无 ck 时才一次性全链重放（O(n)）
                 if not self.load():
                     return empty
                 if not self.verify():
                     raise LedgerError(self._verify_error or "CHAIN_BROKEN")
+                self._request_ck_repair()
         return self._state or empty
 
     # --- 基准（seq/head） ---
@@ -826,7 +985,7 @@ class Ledger:
         paths = self.anchor_paths()
         def _native_apply(recs, ck_path):
             return native_bridge.apply(recs or [], op, ck=ck_path,
-                                      ck_out=self._ck_path(),
+                                      ck_out=self._ck_tmp_path(),
                                       chain_out=self.path,
                                       shadow_out=self.shadow_path(),
                                       anchor_out=paths[0],
@@ -839,18 +998,27 @@ class Ledger:
             # A1/A2：链、影子副本、anchor（2 处）由 native 落盘（先自验再写）
             data = _native_apply(records, ck)
         except native_bridge.NativeError as exc:
-            # checkpoint 坏了/读不出（直接写的半写、磁盘抖动）：回退全链重放并重建 ck
-            # —— 慢但安全，不会因为缓存损坏而让加分失败。
+            # checkpoint 坏了/读不出（半写、磁盘抖动）：
+            # 1) 先用备份 O(1) 顶回并重跑快路径 —— 加分不触发 O(n)、不假死；
+            # 2) 主备都坏才最后兜底全链重放，且把双份重建排到后台。
             if ck and str(exc).startswith(("BAD_CHECKPOINT", "CKP_")):
                 try:
-                    records = self.load()
-                    data = _native_apply(records, None)
+                    if self._ck_recover_from_backup():
+                        data = _native_apply(None, ck)
+                    else:
+                        self._request_ck_repair()
+                        records = self.load()
+                        data = _native_apply(records, None)
                 except native_bridge.NativeError as exc2:
                     raise LedgerError(str(exc2)) from exc2
             else:
                 raise LedgerError(str(exc)) from exc
         if not data.get("ok"):
             raise LedgerError(str(data.get("error", "APPLY_FAILED")))
+        # native 已把新 ck 写到 tmp：原子提交主 + 备，杜绝半写
+        self._ck_commit(self._ck_tmp_path())
+        # 每次写后静默巡检主备健康，坏了一份就后台补，下次加分永远走 O(1)
+        self._request_ck_repair()
 
         record = base64.b64decode(data["record"])
 

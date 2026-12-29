@@ -13,6 +13,12 @@ namespace ocr_mnn {
 
 bool decode_gray_fallback(const std::string& path, int max_width,
                           int& width, int& height, std::vector<uint8_t>& gray) {
+    // WIC 依赖 COM：未 CoInitialize 时 CoCreateInstance 直接失败。
+    HRESULT com_hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    struct ComGuard {
+        bool initialized;
+        ~ComGuard() { if (initialized) CoUninitialize(); }
+    } com_guard{SUCCEEDED(com_hr) || com_hr == RPC_E_CHANGED_MODE};
     IWICImagingFactory* factory = nullptr;
     IWICBitmapDecoder* decoder = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;

@@ -131,9 +131,15 @@ jobs:
           python tools/log_crypto_check.py
           python tools/native_check.py
           python tools/ledger_check.py
+          python tools/ck_repair_check.py
 
       - name: GUI smoke test (headless)
         run: python tools/smoke_test.py
+
+      - name: Windows OCR native regression (real CLI, catches 139 / missing DLL)
+        # ocr_mnn_check.py 只喂假 CLI；这一步真正加载 MNN.dll 与 int8 模型跑一次推理。
+        # 找不到资产、DLL 加载失败或访问违规（139 / 0xC0000005）一律直接判红。
+        run: python tools/ocr_mnn_win_smoke.py
 
       - name: Write build-info.txt
         run: python tools/make_build_info.py
@@ -241,6 +247,10 @@ jobs:
           $data = Get-Content $bi -Raw | ConvertFrom-Json
           if ($data.version -ne $ver) { throw "build-info version $($data.version) != $ver" }
           "artifacts match version $ver"
+
+      - name: Windows OCR packaged regression (real CLI inside onedir)
+        # 打包后 ocr_mnn/bin/MNN.dll 必须与 exe 同目录，且在干净 PATH 下也能跑通
+        run: python tools/ocr_mnn_win_smoke.py --root dist/ClassManageSystem/_internal --packaged
 
       - name: Show checksums
         shell: pwsh

@@ -48,11 +48,13 @@ TESTS = [
     ("group_count_stress", 240),       # V4 每轮写事件链，慢机器留足余量
     ("native_check", 120),        # 原生模块；缺失时返回 77 -> SKIP
     ("ledger_check", 180),        # 事件链：迁移/重放/篡改/回滚
+    ("ck_repair_check", 90),      # checkpoint 原子写/主备自愈（坏 ck 不触发 O(n) 假死）
     ("profile_check", 120),       # 预设（分组制）：增量写入、随导出导入往返
     ("preset_mode_check", 90),    # 预设编辑：名单绑定不丢分组（Q1）+ 学号模式（Q2）
     ("name_store_check", 60),     # names.ini 多份快照 + TXT/CSV/XLSX/XLS 一次导入
     ("ocr_check", 90),            # OCR 分组：文本解析、名单约束匹配、公示弹窗
     ("ocr_mnn_check", 60),        # 轻量 C++ OCR 后端胶水：可用性/JSON 映射/未匹配
+    ("ocr_mnn_win_smoke", 150),   # Windows 真实运行 ocr_mnn_cli.exe（139 / 缺 DLL 即红）
     ("group_check", 300),         # 分组权重：单课不会让一个组吃掉一半名额
     ("packaging_check", 60),      # 打包配置：spec / 安装包 / CI 一致性
     ("updater_check", 60),        # 更新检查：版本比较 / 非法响应 / URL 只来自常量
