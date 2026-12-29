@@ -7,13 +7,16 @@
 #include <cstdio>
 #include <vector>
 
+#ifndef _WIN32
 extern "C" {
 #include <jpeglib.h>
 }
+#endif
 
 namespace ocr_mnn {
 namespace {
 
+#ifndef _WIN32
 bool decode_jpeg_scaled(const std::string& path, int target_width,
                         int& width, int& height, std::vector<uint8_t>& gray) {
     FILE* f = std::fopen(path.c_str(), "rb");
@@ -78,6 +81,7 @@ bool decode_jpeg_scaled(const std::string& path, int target_width,
     return true;
 }
 
+#endif
 }  // namespace
 
 bool decode_gray_fast(const std::string& path, int target_width,
