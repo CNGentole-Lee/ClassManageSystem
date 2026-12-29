@@ -30,6 +30,18 @@ FORMAT_FILE = "format"
 FORMAT_V2 = "2"
 
 
+def _replace_with_retry(src: str, dst: str) -> None:
+    """原子替换，Windows 上短暂文件占用（WinError 5 / 32）时重试。"""
+    for i in range(6):
+        try:
+            os.replace(src, dst)
+            return
+        except OSError:
+            if i == 5 or os.name != "nt":
+                raise
+            time.sleep(0.05)
+
+
 class LedgerError(Exception):
     pass
 
@@ -182,7 +194,7 @@ class Ledger:
                 fh.write(base64.b64encode(rec).decode("ascii") + "\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, self.path)
+        _replace_with_retry(tmp, self.path)
 
         # 写完后立即复核；不通过就回滚到备份，绝不留下坏链。
         #
@@ -248,7 +260,7 @@ class Ledger:
                 fh.write(base64.b64encode(rec).decode("ascii") + "\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, self.path)
+        _replace_with_retry(tmp, self.path)
         self._records = new_records
         self._plains = [base64.b64decode(x) for x in data.get("plains", [])]
         self._write_format_marker()
@@ -392,14 +404,14 @@ class Ledger:
         with open(src, "rb") as fsrc, open(tmp, "wb") as fdst:
             shutil.copyfileobj(fsrc, fdst)
             fdst.flush()
-        os.replace(tmp, dst)
+        _replace_with_retry(tmp, dst)
 
     def _ck_commit(self, tmp_path: str) -> None:
         """把 native 写好的临时 ck 原子提交为主 + 备（O(ck size)，非 O(n)）。"""
         ck = self._ck_path()
         bak = self._ck_backup_path()
         try:
-            os.replace(tmp_path, ck)
+            _replace_with_retry(tmp_path, ck)
         except OSError:
             return
         try:
@@ -879,7 +891,7 @@ class Ledger:
                 out.writelines(ln + "\n" for ln in lines)
                 out.flush()
                 os.fsync(out.fileno())
-            os.replace(tmp, self.path)
+            _replace_with_retry(tmp, self.path)
         except (OSError, ValueError) as exc:
             self._verify_error = f"RESTORE_FAILED {exc}"
             return False

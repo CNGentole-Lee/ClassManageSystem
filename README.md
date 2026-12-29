@@ -17,7 +17,7 @@
 <p align="center">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%2011%2B-blue">
   <img alt="python" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
-  <img alt="version" src="https://img.shields.io/badge/version-5.2.0-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-5.2.1-blue">
   <img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue">
   <img alt="PySide6" src="https://img.shields.io/badge/PySide6-LGPLv3-orange">
 </p>
@@ -58,11 +58,11 @@
 
 ## 安装
 
-**下载：[Release V5.2.0](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.0)** —— 点进去选对应系统的文件：
+**下载：[Release V5.2.1](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.1)** —— 点进去选对应系统的文件：
 
-- [ClassManageSystem-5.2.0-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-Setup.exe) —— Windows 安装包，按用户安装，不需要管理员权限
-- [ClassManageSystem-5.2.0-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-portable.zip) —— Windows 解压即用
-- [ClassManageSystem-5.2.0-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-macos.dmg) —— macOS 安装包，打开后把应用拖进「应用程序」
+- [ClassManageSystem-5.2.1-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-Setup.exe) —— Windows 安装包，按用户安装，不需要管理员权限
+- [ClassManageSystem-5.2.1-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-portable.zip) —— Windows 解压即用
+- [ClassManageSystem-5.2.1-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-macos.dmg) —— macOS 安装包，打开后把应用拖进「应用程序」
 
 ## 运行要求
 
@@ -285,7 +285,7 @@ macOS 直接 `python main.py` 即可；想做成双击启动的程序见 [打包
 > - 如果提示「**已损坏，你应该将它移到废纸篓**」→ 说明下载包不完整或签名被破坏，请**重新下载 DMG**，不要保留损坏的副本。
 > - 每次升级到新版本后首次打开需要再批准一次（旧版本只要之前放行过就不会再拦）。
 
-当前版本 **5.2.0**（`ui/about_dialog.py` 的 `VERSION = "5.2.0"`）。
+当前版本 **5.2.1**（`ui/about_dialog.py` 的 `VERSION = "5.2.1"`）。
 
 在 **GitHub Releases** 下载（若尚未发布，见 [打包](#打包) 自行构建）。
 
@@ -1251,11 +1251,11 @@ or subtract group points while PowerPoint stays in full screen.
 
 ## Install
 
-**Download: [Release V5.2.0](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.0)** — pick the file for your system:
+**Download: [Release V5.2.1](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.1)** — pick the file for your system:
 
-- [ClassManageSystem-5.2.0-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-Setup.exe) — Windows installer, per-user, no admin rights needed
-- [ClassManageSystem-5.2.0-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-portable.zip) — Windows portable, unzip and run
-- [ClassManageSystem-5.2.0-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.0/ClassManageSystem-5.2.0-macos.dmg) — macOS disk image, drag the app into Applications
+- [ClassManageSystem-5.2.1-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-Setup.exe) — Windows installer, per-user, no admin rights needed
+- [ClassManageSystem-5.2.1-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-portable.zip) — Windows portable, unzip and run
+- [ClassManageSystem-5.2.1-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-macos.dmg) — macOS disk image, drag the app into Applications
 
 ## System requirements
 
@@ -1525,7 +1525,7 @@ a default list of the numbers 1–99 is generated.
 > - “Is damaged and should be moved to the Trash” → the download is incomplete or the signature was broken: **download the DMG again** instead of keeping the broken copy.
 > - Each new version needs one approval on first launch (versions already approved are fine afterwards).
 
-Current version: **5.2.0** (`VERSION = "5.2.0"` in `ui/about_dialog.py`).
+Current version: **5.2.1** (`VERSION = "5.2.1"` in `ui/about_dialog.py`).
 
 Grab it from **GitHub Releases** (if nothing is published yet, see
 [Packaging](#en-packaging) and build it yourself).
@@ -1656,7 +1656,7 @@ Literature  0 groups   grouping off (the points panel refuses to open and says w
 - "About": version, copyright, the no-warranty notice and the full Apache-2.0 text,
   (also available from the tray menu and the ball's right-click menu).
   The version has a **single source of truth**: only edit `VERSION` in
-  `ui/about_dialog.py` (currently `5.2.0`):
+  `ui/about_dialog.py` (currently `5.2.1`):
   - the Windows spec substitutes it into the `version_info.txt` template and writes
     `version_info.generated.txt` for PyInstaller (the template is no longer edited by hand);
   - the macOS spec reads it directly for `CFBundleShortVersionString` / `CFBundleVersion`.
