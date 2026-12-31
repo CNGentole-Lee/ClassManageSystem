@@ -177,6 +177,27 @@ def main():
         except (ValueError, IndexError) as exc:
             check("real CLI emits valid JSON", False, repr(exc))
 
+        # 关键：走一遍 Python 后端的真实调用链（mnn_backend._paths + subprocess）。
+        # 直接执行 .exe 通过但 Python 选错文件（如误选 macOS Mach-O 的
+        # ocr_mnn/bin/ocr_mnn_cli → WinError 193）正是 5.2.1 班级机的故障。
+        if args.packaged:
+            check("no macOS Mach-O CLI in packaged dir",
+                  not os.path.isfile(os.path.join(root, "ocr_mnn", "bin", "ocr_mnn_cli")))
+        os.environ["OCR_MNN_BIN"] = exe
+        os.environ["OCR_MNN_MODEL"] = model
+        os.environ["OCR_MNN_DICT"] = dictionary
+        if _ROOT not in sys.path:
+            sys.path.insert(0, _ROOT)
+        try:
+            from ocr import mnn_backend
+            cli_path, _, _ = mnn_backend._paths()
+            check("python backend selects .exe", cli_path.name == "ocr_mnn_cli.exe", str(cli_path))
+            check("python backend available()", mnn_backend.available())
+            res = mnn_backend.recognize_groups([image], ["测试甲", "测试乙", "测试丙", "测试丁", "测试戊"])
+            check("python backend recognize_groups runs", res is not None)
+        except Exception as exc:                       # noqa: BLE001
+            check("python backend recognize_groups runs", False, repr(exc))
+
     print("\n" + ("ALL PASSED" if not failures else f"FAILED: {failures}"))
     return 1 if failures else 0
 

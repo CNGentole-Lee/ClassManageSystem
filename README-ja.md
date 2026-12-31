@@ -10,7 +10,7 @@
 
 # ClassManageSystem — 日本語版
 
-![version](https://img.shields.io/badge/version-5.2.1-blue)
+![version](https://img.shields.io/badge/version-5.2.2-blue)
 ![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
 教室向けのランダム指名・グループ得点管理ツールです。Windows と macOS 用のバイナリを提供します（Linux 版はありません）。
@@ -21,11 +21,11 @@
 
 ## インストール
 
-**ダウンロード：[Release V5.2.1](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.1)** — OS に合うファイルを選んでください：
+**ダウンロード：[Release V5.2.2](https://github.com/CNGentole-Lee/ClassManageSystem/releases/tag/V5.2.2)** — OS に合うファイルを選んでください：
 
-- [ClassManageSystem-5.2.1-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-Setup.exe) — Windows インストーラ、ユーザー単位・管理者権限不要
-- [ClassManageSystem-5.2.1-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-portable.zip) — Windows ポータブル版、解凍して実行
-- [ClassManageSystem-5.2.1-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.1/ClassManageSystem-5.2.1-macos.dmg) — macOS 版、アプリを「アプリケーション」へドラッグ
+- [ClassManageSystem-5.2.2-Setup.exe](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.2/ClassManageSystem-5.2.2-Setup.exe) — Windows インストーラ、ユーザー単位・管理者権限不要
+- [ClassManageSystem-5.2.2-portable.zip](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.2/ClassManageSystem-5.2.2-portable.zip) — Windows ポータブル版、解凍して実行
+- [ClassManageSystem-5.2.2-macos.dmg](https://github.com/CNGentole-Lee/ClassManageSystem/releases/download/V5.2.2/ClassManageSystem-5.2.2-macos.dmg) — macOS 版、アプリを「アプリケーション」へドラッグ
 
 ## 動作条件
 
@@ -236,7 +236,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 > - 「**壊れているためゴミ箱に入れる必要があります**」→ ダウンロードが不完全か署名が壊れています。**DMG を再ダウンロード**してください。
 > - 新しいバージョンに更新した最初の 1 回だけ再度許可が必要です（以前許可済みのバージョンはそのまま起動できます）。
 
-現在のバージョンは **5.2.1**（`ui/about_dialog.py` の `VERSION = "5.2.1"`）です。
+現在のバージョンは **5.2.2**（`ui/about_dialog.py` の `VERSION = "5.2.1"`）です。
 
 **GitHub Releases** からダウンロードしてください（未公開の場合は[パッケージング](#ja-packaging)を参照して自分でビルド）。
 
@@ -344,7 +344,7 @@ macOS は `python main.py` で問題ありません。ダブルクリックで�
 - 「ボールを隠す」：ボールを一時的に非表示／表示します。
 - 「履歴を消去」：抽選履歴とクールダウンを消しますが、長期の公平回数は保持します。
 - 「バージョン情報」：バージョン、著作権、無保証表示、Apache-2.0 全文を表示します。
-  バージョンの唯一の情報源は `ui/about_dialog.py` の `VERSION` です（現在 `5.2.1`）。
+  バージョンの唯一の情報源は `ui/about_dialog.py` の `VERSION` です（現在 `5.2.2`）。
 - トレイ → 「完全リセット…」：グループ名・得点・長期公平回数・抽選履歴を個別に選んで消去できます。
 - 「バージョン情報」ウィンドウは非モーダルです。ライセンスを開いたままボールをダブルクリックして抽選でき、
   結果ポップアップはその上に表示されます。

@@ -18,7 +18,8 @@ from pathlib import Path
 from .grouping import GroupedResult
 
 _ROOT = Path(__file__).resolve().parent.parent / "ocr_mnn"
-_BIN = _ROOT / "bin" / "ocr_mnn_cli"
+_CLI_NAME = "ocr_mnn_cli.exe" if sys.platform == "win32" else "ocr_mnn_cli"
+_BIN = _ROOT / "bin" / _CLI_NAME
 _MODEL = _ROOT / "model" / "rec_w8a.mnn"
 _DICT = _ROOT / "model" / "ppocr_keys_v1.txt"
 
@@ -50,14 +51,15 @@ def _find(rel: str, default: Path) -> Path:
 
 
 def _paths():
-    cli = Path(os.environ["OCR_MNN_BIN"]) if "OCR_MNN_BIN" in os.environ else _find("bin/ocr_mnn_cli", _BIN)
+    # Windows 必须命中 .exe：同目录的 macOS Mach-O "ocr_mnn_cli" 会导致 WinError 193。
+    cli = Path(os.environ["OCR_MNN_BIN"]) if "OCR_MNN_BIN" in os.environ else _find("bin/" + _CLI_NAME, _BIN)
     model = Path(os.environ["OCR_MNN_MODEL"]) if "OCR_MNN_MODEL" in os.environ else _find("model/rec_w8a.mnn", _MODEL)
     dictionary = Path(os.environ["OCR_MNN_DICT"]) if "OCR_MNN_DICT" in os.environ else _find("model/ppocr_keys_v1.txt", _DICT)
     return cli, model, dictionary
 
 
 def _child_env() -> dict[str, str]:
-    """Windows 子进程必须能找到 MNN.dll：它放在 ocr_mnn/lib，而 exe 在 ocr_mnn/bin。
+    """Windows 子进程 DLL 搜索路径：把 ocr_mnn/lib 与 bin 临时加入 PATH。
 
     Windows 的 DLL 搜索只看 exe 同目录与 PATH（不会向上找同级 lib）。
     macOS 用 @rpath，不需要这一步。

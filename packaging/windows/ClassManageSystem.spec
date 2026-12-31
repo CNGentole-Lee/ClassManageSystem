@@ -89,9 +89,9 @@ def require_native() -> list:
 # 不需要 Python 推理库，只需收集原生可执行程序、int8 模型与字典。
 _OCR_DATAS, _OCR_BINS, _OCR_HIDDEN = [], [], []
 _OCR_MNN_DIR = os.path.join(ROOT, "ocr_mnn")
-for _rel in ("bin/ocr_mnn_cli", "bin/ocr_mnn_cli.exe", "model/rec_w8a.mnn",
-             "model/ppocr_keys_v1.txt", "lib/libMNN.dylib",
-             "lib/libjpeg.8.dylib", "lib/jpeg62.dll"):
+# 只收 Windows 需要的资产：macOS 的 bin/ocr_mnn_cli（Mach-O）与 *.dylib
+# 绝不能进 Windows 包——Python 后端按无扩展名查找时会误选 Mach-O，报 WinError 193。
+for _rel in ("bin/ocr_mnn_cli.exe", "model/rec_w8a.mnn", "model/ppocr_keys_v1.txt"):
     _src = os.path.join(_OCR_MNN_DIR, _rel)
     if os.path.isfile(_src):
         _OCR_DATAS.append((_src, "ocr_mnn/" + os.path.dirname(_rel)))
